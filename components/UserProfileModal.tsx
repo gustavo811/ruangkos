@@ -33,11 +33,12 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({ visible, onC
   const [isTestingEndpoint, setIsTestingEndpoint] = useState(false);
 
   useEffect(() => {
+    if (!visible) return;
     const unsubscribe = subscribeApiLogs((logs) => {
       setApiLogs(logs);
     });
     return unsubscribe;
-  }, []);
+  }, [visible]);
 
   const loadAudit = useCallback(async () => {
     setIsLoadingAudit(true);

@@ -6,12 +6,14 @@ import { useAuth } from '../context/AuthContext';
 import { COLORS, RADIUS, SHADOWS, SPACING } from '../constants/theme';
 import { ProjectInfoModal } from './ProjectInfoModal';
 import { UserProfileModal } from './UserProfileModal';
+import { SensorMotionModal } from './SensorMotionModal';
 
 export const Header: React.FC = () => {
   const { settings, triggerNotification, tasks } = useApp();
   const { user } = useAuth();
   const [modalVisible, setModalVisible] = useState(false);
   const [profileModalVisible, setProfileModalVisible] = useState(false);
+  const [sensorModalVisible, setSensorModalVisible] = useState(false);
 
   // Quick action to test auto notification
   const handleTestNotification = () => {
@@ -48,6 +50,17 @@ export const Header: React.FC = () => {
       </View>
 
       <View style={styles.rightRow}>
+        {/* Tombol Uji Sensor Accelerometer (Week 7) */}
+        <Pressable 
+          onPress={() => setSensorModalVisible(true)} 
+          style={({ pressed }) => [styles.sensorBtn, pressed && styles.pressed]}
+        >
+          <Ionicons name="hardware-chip-outline" size={19} color={COLORS.primary} />
+          <View style={styles.weekBadge}>
+            <Text style={styles.weekBadgeText}>W7</Text>
+          </View>
+        </Pressable>
+
         <Pressable 
           onPress={handleTestNotification} 
           style={({ pressed }) => [styles.iconBtn, pressed && styles.pressed]}
@@ -77,6 +90,11 @@ export const Header: React.FC = () => {
           </Pressable>
         ) : null}
       </View>
+
+      <SensorMotionModal
+        visible={sensorModalVisible}
+        onClose={() => setSensorModalVisible(false)}
+      />
 
       <ProjectInfoModal 
         visible={modalVisible} 
@@ -146,6 +164,32 @@ const styles = StyleSheet.create({
   rightRow: {
     flexDirection: 'row',
     alignItems: 'center',
+  },
+  sensorBtn: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    backgroundColor: '#EEF2FF',
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginRight: 8,
+    position: 'relative',
+    borderWidth: 1,
+    borderColor: '#C7D2FE',
+  },
+  weekBadge: {
+    position: 'absolute',
+    top: -3,
+    right: -3,
+    backgroundColor: COLORS.primary,
+    paddingHorizontal: 4,
+    paddingVertical: 1,
+    borderRadius: 6,
+  },
+  weekBadgeText: {
+    fontSize: 8,
+    fontWeight: '800',
+    color: '#FFFFFF',
   },
   iconBtn: {
     width: 38,

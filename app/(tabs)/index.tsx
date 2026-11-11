@@ -1,40 +1,95 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useCallback } from 'react';
 import { 
-  StyleSheet, Text, View, ScrollView, Pressable 
+  StyleSheet, Text, View, ScrollView, Pressable, RefreshControl 
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { Header } from '../../components/Header';
 import { CleanlinessProgressCard } from '../../components/CleanlinessProgressCard';
 import { TaskCard } from '../../components/TaskCard';
 import { AddTaskModal } from '../../components/AddTaskModal';
+import { ApiStateView } from '../../components/ui/ApiStateView';
 import { useApp } from '../../context/AppContext';
 import { useAuth } from '../../context/AuthContext';
+import { useApiState } from '../../hooks/useApiState';
 import { ApiService } from '../../services/apiService';
+import { HttpError, OfflineError, TimeoutError } from '../../services/reliableApiClient';
 import { COLORS, RADIUS, SHADOWS, SPACING } from '../../constants/theme';
-import { DayOfWeek } from '../../types';
+import { DayOfWeek, Task, Roommate, AuthUser } from '../../types';
+
+interface DashboardResponseData {
+  kosName: string;
+  cleanlinessScore: number;
+  pendingTasksCount: number;
+  completedTasksCount: number;
+  activeUser: AuthUser;
+  tasks: Task[];
+  roommates: Roommate[];
+  serverTimestamp: string;
+}
 
 export default function HomeScreen() {
-  const { tasks, roommates, rotateWeeklySchedule, triggerNotification } = useApp();
+  const { tasks: contextTasks, roommates: contextRoommates, rotateWeeklySchedule, triggerNotification } = useApp();
   const { token } = useAuth();
   const [modalVisible, setModalVisible] = useState(false);
-  const [jwtEndpointOk, setJwtEndpointOk] = useState<boolean | null>(null);
 
-  // Akses Endpoint Menu Utama: GET /api/v1/dashboard/overview dengan header Authorization: Bearer <token>
-  useEffect(() => {
-    let isMounted = true;
-    async function fetchMenuUtama() {
-      if (token) {
-        const response = await ApiService.getDashboardOverview(token);
-        if (isMounted) {
-          setJwtEndpointOk(response.success);
-        }
-      }
+  // Real API Request Handler dengan try-catch-finally, timeout, dan offline handling otomatis
+  const fetchDashboardApi = useCallback(async (): Promise<DashboardResponseData> => {
+    // 1. Deteksi kondisi offline secara otomatis
+    if (typeof navigator !== 'undefined' && 'onLine' in navigator && !navigator.onLine) {
+      throw new OfflineError('Tidak ada koneksi internet. Pastikan perangkat terhubung ke Wi-Fi atau Data Seluler.');
     }
-    void fetchMenuUtama();
-    return () => {
-      isMounted = false;
-    };
+
+    // 2. Setup AbortController untuk penanganan Timeout (5 detik)
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => {
+      controller.abort();
+    }, 5000);
+
+    try {
+      // 3. Request ke API endpoint dengan otorisasi JWT Bearer
+      const response = await ApiService.getDashboardOverview(token);
+
+      // 4. Validasi respon server & status code (4xx / 5xx)
+      if (!response.success || !response.data) {
+        throw new HttpError(
+          response.statusCode || 500,
+          response.statusCode === 401 ? 'Unauthorized' : 'Error',
+          response.error || 'Gagal memuat ringkasan menu utama dari server RuangKos.'
+        );
+      }
+
+      return response.data;
+    } catch (err: any) {
+      if (err.name === 'AbortError') {
+        throw new TimeoutError('Batas waktu koneksi 5 detik terlampaui. Server tidak merespons.');
+      }
+      if (
+        err instanceof TypeError ||
+        err.message?.includes('Network request failed') ||
+        err.message?.includes('Failed to fetch')
+      ) {
+        throw new OfflineError('Koneksi internet terputus. Pastikan perangkat terhubung ke jaringan.');
+      }
+      throw err;
+    } finally {
+      // 5. Selalu bersihkan timer timeout di blok finally
+      clearTimeout(timeoutId);
+    }
   }, [token]);
+
+  // Hook mengelola 5 UI States: loading, data, error, isOffline
+  const {
+    data: dashboardData,
+    loading,
+    error: apiError,
+    isOffline,
+    uiState,
+    retry,
+    execute: refetch,
+  } = useApiState<DashboardResponseData>(fetchDashboardApi, {
+    autoFetch: true,
+    checkIsEmpty: (data) => !data || !data.tasks || data.tasks.length === 0,
+  });
 
   // Get Current Day of Week in Indonesian
   const getCurrentDayIndo = (): DayOfWeek => {
@@ -45,12 +100,16 @@ export default function HomeScreen() {
 
   const today = getCurrentDayIndo();
 
+  // Combine loaded tasks with context tasks if needed
+  const displayTasks = dashboardData?.tasks || contextTasks;
+  const displayRoommates = dashboardData?.roommates || contextRoommates;
+
   // Tasks for today or 'Setiap Hari'
-  const todayTasks = tasks.filter(t => t.assignedDay === today || t.assignedDay === 'Setiap Hari');
+  const todayTasks = displayTasks.filter(t => t.assignedDay === today || t.assignedDay === 'Setiap Hari');
 
   // Who is on duty today?
   const todayRoommateIds = Array.from(new Set(todayTasks.map(t => t.assignedRoommateId)));
-  const todayDutyRoommates = roommates.filter(r => todayRoommateIds.includes(r.id));
+  const todayDutyRoommates = displayRoommates.filter(r => todayRoommateIds.includes(r.id));
 
   return (
     <View style={styles.container}>
@@ -60,105 +119,126 @@ export default function HomeScreen() {
         style={styles.content}
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
+        refreshControl={
+          <RefreshControl
+            refreshing={loading}
+            onRefresh={() => { refetch(); }}
+            colors={[COLORS.primary]}
+            tintColor={COLORS.primary}
+          />
+        }
       >
-        {/* Progress & Overview Card */}
-        <CleanlinessProgressCard onAddTask={() => setModalVisible(true)} />
+        {/* Centralized ApiStateView Handling 5 UI States Secara Otomatis */}
+        <ApiStateView
+          uiState={uiState}
+          error={apiError}
+          isOffline={isOffline}
+          onRetry={retry}
+          loadingMessage="Memuat ringkasan beranda... Mohon tunggu sebentar"
+          emptyTitle="Belum Ada Aktivitas Kos"
+          emptyMessage="Data jadwal dan tugas kebersihan saat ini belum tersedia di server."
+          onEmptyAction={refetch}
+          emptyActionLabel="Segarkan Beranda"
+        >
+          {/* Progress & Overview Card */}
+          <CleanlinessProgressCard onAddTask={() => setModalVisible(true)} />
 
-        {/* JWT Authorization Status Indicator */}
-        {jwtEndpointOk && (
-          <View style={styles.jwtBadgeContainer}>
-            <View style={styles.jwtBadgeDot} />
-            <Ionicons name="shield-checkmark" size={13} color="#10B981" style={{ marginRight: 6 }} />
-            <Text style={styles.jwtBadgeText}>
-              Menu Utama Terotorisasi JWT (Bearer Token Aktif)
-            </Text>
+          {/* JWT Authorization Status Indicator */}
+          {dashboardData && (
+            <View style={styles.jwtBadgeContainer}>
+              <View style={styles.jwtBadgeDot} />
+              <Ionicons name="shield-checkmark" size={13} color="#10B981" style={{ marginRight: 6 }} />
+              <Text style={styles.jwtBadgeText}>
+                Menu Utama Terotorisasi JWT (Bearer Token Aktif)
+              </Text>
+            </View>
+          )}
+
+          {/* Quick Action Bar */}
+          <View style={styles.quickBar}>
+            <Pressable 
+              onPress={() => setModalVisible(true)}
+              style={({ pressed }) => [styles.actionCard, pressed && styles.pressed]}
+            >
+              <View style={[styles.actionIcon, { backgroundColor: '#EEF2FF' }]}>
+                <Ionicons name="add" size={20} color={COLORS.primary} />
+              </View>
+              <Text style={styles.actionTitle}>Tambah</Text>
+              <Text style={styles.actionSub}>Tugas Piket</Text>
+            </Pressable>
+
+            <Pressable 
+              onPress={rotateWeeklySchedule}
+              style={({ pressed }) => [styles.actionCard, pressed && styles.pressed]}
+            >
+              <View style={[styles.actionIcon, { backgroundColor: '#ECFDF5' }]}>
+                <Ionicons name="shuffle" size={20} color={COLORS.secondary} />
+              </View>
+              <Text style={styles.actionTitle}>Acak Jadwal</Text>
+              <Text style={styles.actionSub}>Rotasi Mingguan</Text>
+            </Pressable>
+
+            <Pressable 
+              onPress={() => triggerNotification('🔔 Waktunya Kebersihan!', 'Pengingat otomatis piket kos telah diaktifkan.')}
+              style={({ pressed }) => [styles.actionCard, pressed && styles.pressed]}
+            >
+              <View style={[styles.actionIcon, { backgroundColor: '#FEF3C7' }]}>
+                <Ionicons name="alarm" size={20} color={COLORS.warning} />
+              </View>
+              <Text style={styles.actionTitle}>Pengingat</Text>
+              <Text style={styles.actionSub}>Tes Notifikasi</Text>
+            </Pressable>
           </View>
-        )}
 
-        {/* Quick Action Bar */}
-        <View style={styles.quickBar}>
-          <Pressable 
-            onPress={() => setModalVisible(true)}
-            style={({ pressed }) => [styles.actionCard, pressed && styles.pressed]}
-          >
-            <View style={[styles.actionIcon, { backgroundColor: '#EEF2FF' }]}>
-              <Ionicons name="add" size={20} color={COLORS.primary} />
+          {/* Today's Duty Hero Section */}
+          <View style={styles.sectionHeader}>
+            <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+              <Ionicons name="sparkles" size={18} color={COLORS.primary} style={{ marginRight: 6 }} />
+              <Text style={styles.sectionTitle}>Piket Hari Ini ({today})</Text>
             </View>
-            <Text style={styles.actionTitle}>Tambah</Text>
-            <Text style={styles.actionSub}>Tugas Piket</Text>
-          </Pressable>
-
-          <Pressable 
-            onPress={rotateWeeklySchedule}
-            style={({ pressed }) => [styles.actionCard, pressed && styles.pressed]}
-          >
-            <View style={[styles.actionIcon, { backgroundColor: '#ECFDF5' }]}>
-              <Ionicons name="shuffle" size={20} color={COLORS.secondary} />
-            </View>
-            <Text style={styles.actionTitle}>Acak Jadwal</Text>
-            <Text style={styles.actionSub}>Rotasi Mingguan</Text>
-          </Pressable>
-
-          <Pressable 
-            onPress={() => triggerNotification('🔔 Waktunya Kebersihan!', 'Pengingat otomatis piket kos telah diaktifkan.')}
-            style={({ pressed }) => [styles.actionCard, pressed && styles.pressed]}
-          >
-            <View style={[styles.actionIcon, { backgroundColor: '#FEF3C7' }]}>
-              <Ionicons name="alarm" size={20} color={COLORS.warning} />
-            </View>
-            <Text style={styles.actionTitle}>Pengingat</Text>
-            <Text style={styles.actionSub}>Tes Notifikasi</Text>
-          </Pressable>
-        </View>
-
-        {/* Today's Duty Hero Section */}
-        <View style={styles.sectionHeader}>
-          <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-            <Ionicons name="sparkles" size={18} color={COLORS.primary} style={{ marginRight: 6 }} />
-            <Text style={styles.sectionTitle}>Piket Hari Ini ({today})</Text>
+            <Text style={styles.sectionBadge}>{todayTasks.length} Tugas</Text>
           </View>
-          <Text style={styles.sectionBadge}>{todayTasks.length} Tugas</Text>
-        </View>
 
-        {/* Duty Roommates Badge Banner */}
-        {todayDutyRoommates.length > 0 && (
-          <View style={styles.dutyBanner}>
-            <Text style={styles.dutyBannerLabel}>👑 Petugas Piket Hari Ini:</Text>
-            <View style={styles.dutyAvatarsRow}>
-              {todayDutyRoommates.map(r => (
-                <View key={r.id} style={styles.dutyBadge}>
-                  <View style={[styles.dutyAvatar, { backgroundColor: r.avatarColor }]}>
-                    <Text style={styles.dutyAvatarText}>{r.name[0]}</Text>
+          {/* Duty Roommates Badge Banner */}
+          {todayDutyRoommates.length > 0 && (
+            <View style={styles.dutyBanner}>
+              <Text style={styles.dutyBannerLabel}>👑 Petugas Piket Hari Ini:</Text>
+              <View style={styles.dutyAvatarsRow}>
+                {todayDutyRoommates.map(r => (
+                  <View key={r.id} style={styles.dutyBadge}>
+                    <View style={[styles.dutyAvatar, { backgroundColor: r.avatarColor }]}>
+                      <Text style={styles.dutyAvatarText}>{r.name[0]}</Text>
+                    </View>
+                    <Text style={styles.dutyName}>{r.name}</Text>
                   </View>
-                  <Text style={styles.dutyName}>{r.name}</Text>
-                </View>
-              ))}
+                ))}
+              </View>
             </View>
+          )}
+
+          {/* Today's Task List */}
+          {todayTasks.length === 0 ? (
+            <View style={styles.emptyState}>
+              <Ionicons name="happy-outline" size={42} color={COLORS.textMuted} />
+              <Text style={styles.emptyTitle}>Tidak ada piket hari ini!</Text>
+              <Text style={styles.emptySub}>Nikmati hari santai di kos, atau tambah tugas baru jika perlu.</Text>
+            </View>
+          ) : (
+            todayTasks.map(task => (
+              <TaskCard key={task.id} task={task} />
+            ))
+          )}
+
+          {/* All Remaining Tasks Overview */}
+          <View style={[styles.sectionHeader, { marginTop: SPACING.lg }]}>
+            <Text style={styles.sectionTitle}>📋 Semua Jadwal Kebersihan</Text>
+            <Text style={styles.sectionBadge}>{displayTasks.length} Total</Text>
           </View>
-        )}
 
-        {/* Today's Task List */}
-        {todayTasks.length === 0 ? (
-          <View style={styles.emptyState}>
-            <Ionicons name="happy-outline" size={42} color={COLORS.textMuted} />
-            <Text style={styles.emptyTitle}>Tidak ada piket hari ini!</Text>
-            <Text style={styles.emptySub}>Nikmati hari santai di kos, atau tambah tugas baru jika perlu.</Text>
-          </View>
-        ) : (
-          todayTasks.map(task => (
-            <TaskCard key={task.id} task={task} />
-          ))
-        )}
-
-        {/* All Remaining Tasks Overview */}
-        <View style={[styles.sectionHeader, { marginTop: SPACING.lg }]}>
-          <Text style={styles.sectionTitle}>📋 Semua Jadwal Kebersihan</Text>
-          <Text style={styles.sectionBadge}>{tasks.length} Total</Text>
-        </View>
-
-        {tasks.map(task => (
-          <TaskCard key={`all-${task.id}`} task={task} />
-        ))}
+          {displayTasks.map(task => (
+            <TaskCard key={`all-${task.id}`} task={task} />
+          ))}
+        </ApiStateView>
 
         <View style={{ height: 40 }} />
       </ScrollView>
@@ -190,6 +270,29 @@ const styles = StyleSheet.create({
   scrollContent: {
     padding: SPACING.lg,
   },
+  jwtBadgeContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#ECFDF5',
+    borderWidth: 1,
+    borderColor: '#A7F3D0',
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    borderRadius: RADIUS.md,
+    marginBottom: SPACING.md,
+  },
+  jwtBadgeDot: {
+    width: 7,
+    height: 7,
+    borderRadius: 4,
+    backgroundColor: '#10B981',
+    marginRight: 6,
+  },
+  jwtBadgeText: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: '#065F46',
+  },
   quickBar: {
     flexDirection: 'row',
     justifyContent: 'space-between',
@@ -207,26 +310,22 @@ const styles = StyleSheet.create({
     ...SHADOWS.small,
   },
   actionIcon: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
+    width: 40,
+    height: 40,
+    borderRadius: 20,
     justifyContent: 'center',
     alignItems: 'center',
     marginBottom: 6,
   },
   actionTitle: {
     fontSize: 12,
-    fontWeight: '800',
+    fontWeight: '700',
     color: COLORS.text,
   },
   actionSub: {
     fontSize: 10,
     color: COLORS.textMuted,
-    marginTop: 1,
-  },
-  pressed: {
-    opacity: 0.75,
-    transform: [{ scale: 0.97 }],
+    marginTop: 2,
   },
   sectionHeader: {
     flexDirection: 'row',
@@ -235,7 +334,7 @@ const styles = StyleSheet.create({
     marginBottom: SPACING.md,
   },
   sectionTitle: {
-    fontSize: 17,
+    fontSize: 16,
     fontWeight: '800',
     color: COLORS.text,
   },
@@ -244,8 +343,8 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     color: COLORS.primary,
     backgroundColor: '#EEF2FF',
-    paddingHorizontal: 8,
-    paddingVertical: 3,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
     borderRadius: RADIUS.full,
   },
   dutyBanner: {
@@ -253,13 +352,14 @@ const styles = StyleSheet.create({
     borderRadius: RADIUS.lg,
     padding: SPACING.md,
     marginBottom: SPACING.md,
-    borderWidth: 1.5,
-    borderColor: COLORS.primaryLight,
+    borderWidth: 1,
+    borderColor: COLORS.surfaceBorder,
+    ...SHADOWS.small,
   },
   dutyBannerLabel: {
     fontSize: 12,
-    fontWeight: '800',
-    color: COLORS.primary,
+    fontWeight: '700',
+    color: COLORS.textSecondary,
     marginBottom: 8,
   },
   dutyAvatarsRow: {
@@ -270,71 +370,51 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: COLORS.background,
-    paddingHorizontal: 10,
-    paddingVertical: 5,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
     borderRadius: RADIUS.full,
     marginRight: 8,
     marginBottom: 4,
+    borderWidth: 1,
+    borderColor: COLORS.surfaceBorder,
   },
   dutyAvatar: {
-    width: 22,
-    height: 22,
-    borderRadius: 11,
+    width: 20,
+    height: 20,
+    borderRadius: 10,
     justifyContent: 'center',
     alignItems: 'center',
     marginRight: 6,
   },
   dutyAvatarText: {
-    color: '#FFFFFF',
     fontSize: 10,
-    fontWeight: '800',
-  },
-  jwtBadgeContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: '#ECFDF5',
-    borderWidth: 1,
-    borderColor: '#A7F3D0',
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderRadius: RADIUS.md,
-    marginBottom: SPACING.md,
-  },
-  jwtBadgeDot: {
-    width: 6,
-    height: 6,
-    borderRadius: 3,
-    backgroundColor: '#10B981',
-    marginRight: 6,
-  },
-  jwtBadgeText: {
-    fontSize: 12,
     fontWeight: '700',
-    color: '#065F46',
+    color: '#FFFFFF',
   },
   dutyName: {
     fontSize: 12,
-    fontWeight: '700',
+    fontWeight: '600',
     color: COLORS.text,
   },
   emptyState: {
     backgroundColor: COLORS.surface,
-    borderRadius: RADIUS.lg,
+    borderRadius: RADIUS.xl,
     padding: SPACING.xl,
     alignItems: 'center',
-    marginBottom: SPACING.md,
     borderWidth: 1,
     borderColor: COLORS.surfaceBorder,
+    borderStyle: 'dashed',
+    marginBottom: SPACING.lg,
   },
   emptyTitle: {
-    fontSize: 16,
+    fontSize: 15,
     fontWeight: '700',
     color: COLORS.text,
     marginTop: 10,
   },
   emptySub: {
     fontSize: 12,
-    color: COLORS.textSecondary,
+    color: COLORS.textMuted,
     textAlign: 'center',
     marginTop: 4,
   },
@@ -348,9 +428,14 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.primary,
     justifyContent: 'center',
     alignItems: 'center',
-    ...SHADOWS.large,
+    ...SHADOWS.medium,
   },
   fabPressed: {
     transform: [{ scale: 0.94 }],
+    opacity: 0.9,
+  },
+  pressed: {
+    opacity: 0.7,
+    transform: [{ scale: 0.98 }],
   },
 });

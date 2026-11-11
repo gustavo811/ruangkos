@@ -50,6 +50,26 @@ Membangun aplikasi mobile yang membantu pengguna membuat jadwal kebersihan, memb
   - Tab **"JWT & API"**: Melihat string token, payload claims yang didekodekan, masa berlaku, tombol uji endpoint secara interaktif, serta log rekaman network HTTP real-time.
   - Tab **"Storage"**: Audit langsung transparansi data di Expo SecureStore vs AsyncStorage.
 
+## Modul Praktik Pemrograman Mobile
+
+### Week 7 – Connect to Sensor & Shake Interaction (expo-sensors)
+- **Akses Sensor:** Menggunakan `Accelerometer` dari library `expo-sensors` (`100ms` update interval).
+- **Console & Live UI:** Menampilkan nilai real-time koordinat sumbu $X, Y, Z$ (m/s²) di konsol (`console.log`) dan visualizer bar di UI.
+- **Deteksi Gerakan (Threshold):** Menghitung magnitudo $\sqrt{x^2 + y^2 + z^2} > 1.78\text{G}$.
+- **Feedback Getaran:** Memanggil `Vibration.vibrate(500)` saat ponsel digoyang.
+- **Interaksi Unik Kos:** *"Kocok HP untuk Mengundi Giliran Piket Kos"* secara acak di antara penghuni kos.
+- **Akses Pengujian:** Klik tombol chip berikon **"W7"** di pojok kanan atas Header.
+
+### Week 8 – Todo List Async REST API (jsonplaceholder.typicode.com)
+- **01. Tampilkan Data API:** Memuat 10 data tugas awal via `fetch()` & `async/await` di `useEffect()` (`GET /todos?_limit=10`).
+- **02. Loading Indicator:** Menampilkan `<ActivityIndicator size="large" />` saat request API berlangsung.
+- **03. Menambahkan Todo:** Form input tugas baru dan mengirim data via metode **`POST /todos`** (HTTP 201 Created).
+- **04. Ubah Status Tugas:** Toggle checkbox dinamis via **`PATCH /todos/:id`** (`{ completed: !status }`).
+- **05. Error Handling:** Blok `try...catch` lengkap dengan umpan balik `Alert.alert()` dan penanganan jaringan offline.
+- **06. Refresh Data:** Tombol reload API (🔄) serta pull-to-refresh (`RefreshControl`) untuk re-fetch data dari server.
+- **Operasi Tambahan:** Tombol hapus tugas via **`DELETE /todos/:id`**.
+- **Akses Pengujian:** Buka tab **Checklist** di navigasi bawah (mode `REST API Todo (Week 8)`).
+
 ## Akun Demo Siap Pakai (1-Klik):
 - **Ketua Kos:** `erling@ruangkos.id` / `password123` (Erling Rascals)
 - **Penghuni 1:** `rex@ruangkos.id` / `password123` (Rex)

@@ -4,10 +4,13 @@ import {
   AuthUser, 
   LoginCredentials, 
   RegisterCredentials, 
-  Task 
+  Task,
+  Roommate,
+  HistoryItem
 } from '../types';
 import { generateUserJwt, verifyJwt, createBearerAuthHeader, decodeJwt } from './jwtService';
 import { LocalStorage, SecureStorage, STORAGE_KEYS } from './storageService';
+import { INITIAL_ROOMMATES, INITIAL_TASKS, INITIAL_HISTORY } from '../constants/initialData';
 
 /**
  * RuangKos Centralized API Service
@@ -29,7 +32,15 @@ const logListeners: Set<ApiLogListener> = new Set();
 
 export function subscribeApiLogs(listener: ApiLogListener): () => void {
   logListeners.add(listener);
-  listener([...apiLogs]);
+  if (typeof queueMicrotask === 'function') {
+    queueMicrotask(() => {
+      listener([...apiLogs]);
+    });
+  } else {
+    setTimeout(() => {
+      listener([...apiLogs]);
+    }, 0);
+  }
   return () => {
     logListeners.delete(listener);
   };
@@ -37,7 +48,15 @@ export function subscribeApiLogs(listener: ApiLogListener): () => void {
 
 function notifyLogListeners() {
   const current = [...apiLogs];
-  logListeners.forEach((l) => l(current));
+  if (typeof queueMicrotask === 'function') {
+    queueMicrotask(() => {
+      logListeners.forEach((l) => l(current));
+    });
+  } else {
+    setTimeout(() => {
+      logListeners.forEach((l) => l(current));
+    }, 0);
+  }
 }
 
 function recordLog(
@@ -242,6 +261,8 @@ export const ApiService = {
       pendingTasksCount: number;
       completedTasksCount: number;
       activeUser: AuthUser;
+      tasks: Task[];
+      roommates: Roommate[];
       serverTimestamp: string;
     }>
   > {
@@ -268,9 +289,14 @@ export const ApiService = {
     }
 
     // Retrieve app state from storage for the response payload
-    const tasks = (await LocalStorage.getObject<Task[]>(STORAGE_KEYS.LOCAL_USER ? '@ruangkos_tasks_v1' : '')) || [];
+    const storedTasks = await LocalStorage.getObject<Task[]>('@ruangkos_tasks_v1');
+    const tasks = storedTasks !== null ? storedTasks : INITIAL_TASKS;
+    const storedRoommates = await LocalStorage.getObject<Roommate[]>('@ruangkos_roommates_v1');
+    const roommates = storedRoommates !== null ? storedRoommates : INITIAL_ROOMMATES;
+
     const pendingCount = tasks.filter((t) => !t.isCompleted).length;
     const completedCount = tasks.filter((t) => t.isCompleted).length;
+    const cleanlinessScore = tasks.length > 0 ? Math.round((completedCount / tasks.length) * 100) : 100;
 
     recordLog(
       'GET',
@@ -286,17 +312,19 @@ export const ApiService = {
       statusCode: 200,
       data: {
         kosName: validation.user.kosName,
-        cleanlinessScore: 85,
+        cleanlinessScore,
         pendingTasksCount: pendingCount,
         completedTasksCount: completedCount,
         activeUser: validation.user,
+        tasks,
+        roommates,
         serverTimestamp: new Date().toISOString(),
       },
     };
   },
 
   /**
-   * ENDPOINT: GET /api/v1/tasks (Menu Utama Kedua: Checklist Tugas Kebersihan)
+   * ENDPOINT: GET /api/v1/tasks (Menu Utama: Checklist Tugas Kebersihan)
    * Mengambil data checklist tugas dengan otorisasi Bearer Token
    */
   async getTasks(token: string | null): Promise<ApiResponse<Task[]>> {
@@ -321,7 +349,8 @@ export const ApiService = {
       };
     }
 
-    const tasks = (await LocalStorage.getObject<Task[]>('@ruangkos_tasks_v1')) || [];
+    const storedTasks = await LocalStorage.getObject<Task[]>('@ruangkos_tasks_v1');
+    const tasks = storedTasks !== null ? storedTasks : INITIAL_TASKS;
 
     recordLog(
       'GET',
@@ -336,6 +365,165 @@ export const ApiService = {
       success: true,
       statusCode: 200,
       data: tasks,
+    };
+  },
+
+  /**
+   * ENDPOINT: GET /api/v1/schedule (Jadwal Mingguan Piket Kos)
+   * Mengambil data jadwal harian tugas kebersihan dan penghuni yang bertugas
+   */
+  async getSchedule(token: string | null): Promise<
+    ApiResponse<{
+      tasks: Task[];
+      roommates: Roommate[];
+    }>
+  > {
+    const endpoint = `${API_BASE_URL}/schedule`;
+    const authHeader = token ? createBearerAuthHeader(token) : undefined;
+
+    const validation = validateAuthHeader(authHeader);
+
+    if (!validation.valid) {
+      recordLog(
+        'GET',
+        endpoint,
+        authHeader,
+        401,
+        'Unauthorized',
+        `Akses jadwal piket ditolak: ${validation.error}`
+      );
+      return {
+        success: false,
+        statusCode: 401,
+        error: validation.error,
+      };
+    }
+
+    const storedTasks = await LocalStorage.getObject<Task[]>('@ruangkos_tasks_v1');
+    const tasks = storedTasks !== null ? storedTasks : INITIAL_TASKS;
+    const storedRoommates = await LocalStorage.getObject<Roommate[]>('@ruangkos_roommates_v1');
+    const roommates = storedRoommates !== null ? storedRoommates : INITIAL_ROOMMATES;
+
+    recordLog(
+      'GET',
+      endpoint,
+      authHeader,
+      200,
+      'OK',
+      `Akses jadwal piket berhasil (${tasks.length} tugas & ${roommates.length} penghuni).`
+    );
+
+    return {
+      success: true,
+      statusCode: 200,
+      data: {
+        tasks,
+        roommates,
+      },
+    };
+  },
+
+  /**
+   * ENDPOINT: GET /api/v1/roommates (Daftar Penghuni & Leaderboard Rajin Piket)
+   * Mengambil data penghuni kos dengan otorisasi Bearer Token
+   */
+  async getRoommates(token: string | null): Promise<ApiResponse<Roommate[]>> {
+    const endpoint = `${API_BASE_URL}/roommates`;
+    const authHeader = token ? createBearerAuthHeader(token) : undefined;
+
+    const validation = validateAuthHeader(authHeader);
+
+    if (!validation.valid) {
+      recordLog(
+        'GET',
+        endpoint,
+        authHeader,
+        401,
+        'Unauthorized',
+        `Akses data penghuni ditolak: ${validation.error}`
+      );
+      return {
+        success: false,
+        statusCode: 401,
+        error: validation.error,
+      };
+    }
+
+    const storedRoommates = await LocalStorage.getObject<Roommate[]>('@ruangkos_roommates_v1');
+    const roommates = storedRoommates !== null ? storedRoommates : INITIAL_ROOMMATES;
+    const sorted = [...roommates].sort((a, b) => b.score - a.score);
+
+    recordLog(
+      'GET',
+      endpoint,
+      authHeader,
+      200,
+      'OK',
+      `Akses data penghuni berhasil (${sorted.length} penghuni terdaftar).`
+    );
+
+    return {
+      success: true,
+      statusCode: 200,
+      data: sorted,
+    };
+  },
+
+  /**
+   * ENDPOINT: GET /api/v1/history (Riwayat Aktivitas Kebersihan)
+   * Mengambil log riwayat tugas yang telah diselesaikan
+   */
+  async getHistory(token: string | null): Promise<
+    ApiResponse<{
+      history: HistoryItem[];
+      cleanlinessScore: number;
+    }>
+  > {
+    const endpoint = `${API_BASE_URL}/history`;
+    const authHeader = token ? createBearerAuthHeader(token) : undefined;
+
+    const validation = validateAuthHeader(authHeader);
+
+    if (!validation.valid) {
+      recordLog(
+        'GET',
+        endpoint,
+        authHeader,
+        401,
+        'Unauthorized',
+        `Akses riwayat kebersihan ditolak: ${validation.error}`
+      );
+      return {
+        success: false,
+        statusCode: 401,
+        error: validation.error,
+      };
+    }
+
+    const storedHistory = await LocalStorage.getObject<HistoryItem[]>('@ruangkos_history_v1');
+    const history = storedHistory !== null ? storedHistory : INITIAL_HISTORY;
+
+    const storedTasks = await LocalStorage.getObject<Task[]>('@ruangkos_tasks_v1');
+    const tasks = storedTasks !== null ? storedTasks : INITIAL_TASKS;
+    const completedCount = tasks.filter((t) => t.isCompleted).length;
+    const cleanlinessScore = tasks.length > 0 ? Math.round((completedCount / tasks.length) * 100) : 100;
+
+    recordLog(
+      'GET',
+      endpoint,
+      authHeader,
+      200,
+      'OK',
+      `Akses riwayat berhasil (${history.length} catatan aktivitas ditemukan).`
+    );
+
+    return {
+      success: true,
+      statusCode: 200,
+      data: {
+        history,
+        cleanlinessScore,
+      },
     };
   },
 

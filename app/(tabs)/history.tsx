@@ -1,16 +1,90 @@
-import React from 'react';
+import React, { useCallback } from 'react';
 import { 
-  StyleSheet, Text, View, ScrollView, Pressable, Switch, Alert 
+  StyleSheet, Text, View, ScrollView, Pressable, Switch, Alert, RefreshControl 
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { Header } from '../../components/Header';
+import { ApiStateView } from '../../components/ui/ApiStateView';
 import { useApp } from '../../context/AppContext';
+import { useAuth } from '../../context/AuthContext';
+import { useApiState } from '../../hooks/useApiState';
+import { ApiService } from '../../services/apiService';
+import { HttpError, OfflineError, TimeoutError } from '../../services/reliableApiClient';
 import { COLORS, RADIUS, SHADOWS, SPACING } from '../../constants/theme';
+import { HistoryItem } from '../../types';
+
+interface HistoryResponseData {
+  history: HistoryItem[];
+  cleanlinessScore: number;
+}
 
 export default function HistoryScreen() {
   const { 
-    history, settings, updateSettings, resetToDefaultData, cleanlinessScore 
+    history: contextHistory, settings, updateSettings, resetToDefaultData, cleanlinessScore: contextScore 
   } = useApp();
+  const { token } = useAuth();
+
+  // Real API Request Handler dengan try-catch-finally, timeout, dan offline handling otomatis
+  const fetchHistoryApi = useCallback(async (): Promise<HistoryResponseData> => {
+    // 1. Deteksi kondisi offline secara otomatis
+    if (typeof navigator !== 'undefined' && 'onLine' in navigator && !navigator.onLine) {
+      throw new OfflineError('Tidak ada koneksi internet. Pastikan perangkat terhubung ke Wi-Fi atau Data Seluler.');
+    }
+
+    // 2. Setup AbortController untuk penanganan Timeout (5 detik)
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => {
+      controller.abort();
+    }, 5000);
+
+    try {
+      // 3. Request ke API endpoint dengan otorisasi JWT Bearer
+      const response = await ApiService.getHistory(token);
+
+      // 4. Validasi respon server & status code (4xx / 5xx)
+      if (!response.success || !response.data) {
+        throw new HttpError(
+          response.statusCode || 500,
+          response.statusCode === 401 ? 'Unauthorized' : 'Error',
+          response.error || 'Gagal memuat log riwayat kebersihan dari server RuangKos.'
+        );
+      }
+
+      return response.data;
+    } catch (err: any) {
+      if (err.name === 'AbortError') {
+        throw new TimeoutError('Batas waktu koneksi 5 detik terlampaui. Server tidak merespons.');
+      }
+      if (
+        err instanceof TypeError ||
+        err.message?.includes('Network request failed') ||
+        err.message?.includes('Failed to fetch')
+      ) {
+        throw new OfflineError('Koneksi internet terputus. Pastikan perangkat terhubung ke jaringan.');
+      }
+      throw err;
+    } finally {
+      // 5. Bersihkan timer di blok finally
+      clearTimeout(timeoutId);
+    }
+  }, [token]);
+
+  // Hook mengelola 5 UI States: loading, data, error, isOffline
+  const {
+    data: historyData,
+    loading,
+    error: apiError,
+    isOffline,
+    uiState,
+    retry,
+    execute: refetch,
+  } = useApiState<HistoryResponseData>(fetchHistoryApi, {
+    autoFetch: true,
+    checkIsEmpty: (data) => !data || !data.history || data.history.length === 0,
+  });
+
+  const displayHistory = historyData?.history || contextHistory;
+  const displayScore = historyData?.cleanlinessScore ?? contextScore;
 
   const handleResetData = () => {
     Alert.alert(
@@ -18,7 +92,14 @@ export default function HistoryScreen() {
       'Apakah Anda yakin ingin mengembalikan data ke kondisi awal?',
       [
         { text: 'Batal', style: 'cancel' },
-        { text: 'Reset Sekarang', style: 'destructive', onPress: () => resetToDefaultData() },
+        { 
+          text: 'Reset Sekarang', 
+          style: 'destructive', 
+          onPress: async () => {
+            await resetToDefaultData();
+            void refetch();
+          } 
+        },
       ]
     );
   };
@@ -46,6 +127,14 @@ export default function HistoryScreen() {
         style={styles.content}
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
+        refreshControl={
+          <RefreshControl
+            refreshing={loading}
+            onRefresh={() => { refetch(); }}
+            colors={[COLORS.primary]}
+            tintColor={COLORS.primary}
+          />
+        }
       >
         {/* Title */}
         <View style={styles.topSection}>
@@ -53,32 +142,38 @@ export default function HistoryScreen() {
           <Text style={styles.pageSub}>Jejak aktivitas kebersihan kos dan penyesuaian aplikasi.</Text>
         </View>
 
-        {/* Stats Summary Widget */}
-        <View style={styles.statsRow}>
-          <View style={styles.statBox}>
-            <Text style={styles.statVal}>{history.length}</Text>
-            <Text style={styles.statLbl}>Aktivitas Selesai</Text>
+        {/* Centralized ApiStateView Handling 5 UI States Secara Otomatis */}
+        <ApiStateView
+          uiState={uiState}
+          error={apiError}
+          isOffline={isOffline}
+          onRetry={retry}
+          loadingMessage="Memuat riwayat kebersihan... Mohon tunggu sebentar"
+          emptyTitle="Belum Ada Riwayat Selesai"
+          emptyMessage="Tugas yang ditandai selesai akan otomatis tercatat di server RuangKos."
+          emptyIcon="journal-outline"
+          onEmptyAction={refetch}
+          emptyActionLabel="Segarkan Riwayat"
+        >
+          {/* Stats Summary Widget */}
+          <View style={styles.statsRow}>
+            <View style={styles.statBox}>
+              <Text style={styles.statVal}>{displayHistory.length}</Text>
+              <Text style={styles.statLbl}>Aktivitas Selesai</Text>
+            </View>
+
+            <View style={styles.statBox}>
+              <Text style={[styles.statVal, { color: COLORS.secondary }]}>{displayScore}%</Text>
+              <Text style={styles.statLbl}>Indeks Kebersihan</Text>
+            </View>
           </View>
 
-          <View style={styles.statBox}>
-            <Text style={[styles.statVal, { color: COLORS.secondary }]}>{cleanlinessScore}%</Text>
-            <Text style={styles.statLbl}>Indeks Kebersihan</Text>
+          {/* Activity Log Section */}
+          <View style={styles.sectionHeader}>
+            <Text style={styles.sectionTitle}>📜 Catatan Aktivitas Terakhir</Text>
           </View>
-        </View>
 
-        {/* Activity Log Section */}
-        <View style={styles.sectionHeader}>
-          <Text style={styles.sectionTitle}>📜 Catatan Aktivitas Terakhir</Text>
-        </View>
-
-        {history.length === 0 ? (
-          <View style={styles.emptyCard}>
-            <Ionicons name="journal-outline" size={42} color={COLORS.textMuted} />
-            <Text style={styles.emptyTitle}>Belum Ada Riwayat Selesai</Text>
-            <Text style={styles.emptySub}>Tugas yang kamu tandai selesai akan otomatis tercatat di sini.</Text>
-          </View>
-        ) : (
-          history.slice(0, 10).map(item => (
+          {displayHistory.slice(0, 10).map(item => (
             <View key={item.id} style={styles.historyCard}>
               <View style={styles.historyIconCircle}>
                 <Ionicons name="checkmark-done-circle" size={24} color={COLORS.secondary} />
@@ -95,8 +190,8 @@ export default function HistoryScreen() {
                 <Text style={styles.pointText}>+{item.pointsEarned} Poin</Text>
               </View>
             </View>
-          ))
-        )}
+          ))}
+        </ApiStateView>
 
         {/* Settings Section */}
         <View style={[styles.sectionHeader, { marginTop: SPACING.lg }]}>
@@ -235,63 +330,48 @@ const styles = StyleSheet.create({
     fontWeight: '800',
     color: COLORS.text,
   },
-  emptyCard: {
-    backgroundColor: COLORS.surface,
-    borderRadius: RADIUS.lg,
-    padding: SPACING.xl,
-    alignItems: 'center',
-    borderWidth: 1,
-    borderColor: COLORS.surfaceBorder,
-  },
-  emptyTitle: {
-    fontSize: 16,
-    fontWeight: '700',
-    color: COLORS.text,
-    marginTop: 10,
-  },
-  emptySub: {
-    fontSize: 12,
-    color: COLORS.textSecondary,
-    textAlign: 'center',
-    marginTop: 4,
-  },
   historyCard: {
-    flexDirection: 'row',
-    alignItems: 'center',
     backgroundColor: COLORS.surface,
     borderRadius: RADIUS.lg,
     padding: SPACING.md,
-    marginBottom: SPACING.md,
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: SPACING.sm,
     borderWidth: 1,
     borderColor: COLORS.surfaceBorder,
     ...SHADOWS.small,
   },
   historyIconCircle: {
-    marginRight: 12,
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: '#ECFDF5',
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginRight: 10,
   },
   historyTextCol: {
     flex: 1,
   },
   historyTaskTitle: {
-    fontSize: 14,
+    fontSize: 13,
     fontWeight: '700',
     color: COLORS.text,
   },
   historySub: {
     fontSize: 11,
-    color: COLORS.textSecondary,
+    color: COLORS.textMuted,
     marginTop: 2,
   },
   historyName: {
     fontWeight: '700',
-    color: COLORS.primary,
+    color: COLORS.textSecondary,
   },
   pointBadge: {
     backgroundColor: '#ECFDF5',
     paddingHorizontal: 8,
     paddingVertical: 4,
-    borderRadius: RADIUS.full,
-    marginLeft: 8,
+    borderRadius: RADIUS.sm,
   },
   pointText: {
     fontSize: 11,
@@ -314,43 +394,40 @@ const styles = StyleSheet.create({
   },
   settingBorder: {
     borderTopWidth: 1,
-    borderTopColor: COLORS.surfaceMuted,
+    borderTopColor: COLORS.surfaceBorder,
   },
   settingLeft: {
     flexDirection: 'row',
     alignItems: 'center',
     flex: 1,
-    marginRight: 10,
   },
   settingTitle: {
-    fontSize: 14,
+    fontSize: 13,
     fontWeight: '700',
     color: COLORS.text,
   },
   settingSub: {
     fontSize: 11,
-    color: COLORS.textSecondary,
+    color: COLORS.textMuted,
+    marginTop: 2,
   },
   resetBtn: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: '#FEF2F2',
-    borderRadius: RADIUS.md,
     paddingVertical: 12,
-    marginTop: 10,
+    marginTop: 8,
+    borderTopWidth: 1,
+    borderTopColor: COLORS.surfaceBorder,
   },
   resetBtnText: {
     fontSize: 13,
     fontWeight: '700',
     color: COLORS.danger,
   },
-  pressed: {
-    opacity: 0.75,
-  },
   footer: {
-    alignItems: 'center',
     marginTop: SPACING.xl,
+    alignItems: 'center',
   },
   footerText: {
     fontSize: 12,
@@ -361,5 +438,9 @@ const styles = StyleSheet.create({
     fontSize: 10,
     color: COLORS.textMuted,
     marginTop: 2,
+  },
+  pressed: {
+    opacity: 0.7,
+    transform: [{ scale: 0.98 }],
   },
 });

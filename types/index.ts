@@ -128,3 +128,13 @@ export interface ApiResponse<T = any> {
   token?: string;
   statusCode: number;
 }
+
+export type ApiUiState = 'loading' | 'success' | 'error' | 'empty' | 'offline';
+
+export interface ApiErrorDetail {
+  message: string;
+  statusCode?: number;
+  isTimeout?: boolean;
+  isOffline?: boolean;
+  technicalDetails?: string;
+}

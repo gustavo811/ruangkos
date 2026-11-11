@@ -1,28 +1,101 @@
-import React, { useState } from 'react';
+import React, { useState, useCallback } from 'react';
 import { 
-  StyleSheet, Text, View, ScrollView, Pressable 
+  StyleSheet, Text, View, ScrollView, Pressable, RefreshControl 
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { Header } from '../../components/Header';
 import { TaskCard } from '../../components/TaskCard';
 import { AddTaskModal } from '../../components/AddTaskModal';
+import { ApiStateView } from '../../components/ui/ApiStateView';
 import { useApp } from '../../context/AppContext';
+import { useAuth } from '../../context/AuthContext';
+import { useApiState } from '../../hooks/useApiState';
+import { ApiService } from '../../services/apiService';
+import { HttpError, OfflineError, TimeoutError } from '../../services/reliableApiClient';
 import { COLORS, RADIUS, SHADOWS, SPACING } from '../../constants/theme';
-import { DayOfWeek } from '../../types';
+import { DayOfWeek, Task, Roommate } from '../../types';
+
+interface ScheduleResponseData {
+  tasks: Task[];
+  roommates: Roommate[];
+}
 
 export default function ScheduleScreen() {
-  const { tasks, roommates, rotateWeeklySchedule } = useApp();
+  const { tasks: contextTasks, roommates: contextRoommates, rotateWeeklySchedule } = useApp();
+  const { token } = useAuth();
   const [selectedDay, setSelectedDay] = useState<DayOfWeek>('Senin');
   const [modalVisible, setModalVisible] = useState(false);
 
+  // Real API Request Handler dengan try-catch-finally, timeout, dan offline handling otomatis
+  const fetchScheduleApi = useCallback(async (): Promise<ScheduleResponseData> => {
+    // 1. Deteksi kondisi offline secara otomatis
+    if (typeof navigator !== 'undefined' && 'onLine' in navigator && !navigator.onLine) {
+      throw new OfflineError('Tidak ada koneksi internet. Pastikan perangkat terhubung ke Wi-Fi atau Data Seluler.');
+    }
+
+    // 2. Setup AbortController untuk penanganan Timeout (5 detik)
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => {
+      controller.abort();
+    }, 5000);
+
+    try {
+      // 3. Request ke API endpoint dengan otorisasi JWT Bearer
+      const response = await ApiService.getSchedule(token);
+
+      // 4. Validasi respon server & status code (4xx / 5xx)
+      if (!response.success || !response.data) {
+        throw new HttpError(
+          response.statusCode || 500,
+          response.statusCode === 401 ? 'Unauthorized' : 'Error',
+          response.error || 'Gagal memuat jadwal mingguan dari server RuangKos.'
+        );
+      }
+
+      return response.data;
+    } catch (err: any) {
+      if (err.name === 'AbortError') {
+        throw new TimeoutError('Batas waktu koneksi 5 detik terlampaui. Server tidak merespons.');
+      }
+      if (
+        err instanceof TypeError ||
+        err.message?.includes('Network request failed') ||
+        err.message?.includes('Failed to fetch')
+      ) {
+        throw new OfflineError('Koneksi internet terputus. Pastikan perangkat terhubung ke jaringan.');
+      }
+      throw err;
+    } finally {
+      // 5. Selalu bersihkan timer timeout di blok finally
+      clearTimeout(timeoutId);
+    }
+  }, [token]);
+
+  // Hook mengelola 5 UI States: loading, data, error, isOffline
+  const {
+    data: scheduleData,
+    loading,
+    error: apiError,
+    isOffline,
+    uiState,
+    retry,
+    execute: refetch,
+  } = useApiState<ScheduleResponseData>(fetchScheduleApi, {
+    autoFetch: true,
+    checkIsEmpty: (data) => !data || !data.tasks || data.tasks.length === 0,
+  });
+
   const daysList: DayOfWeek[] = ['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu', 'Minggu'];
 
+  const allTasks = scheduleData?.tasks || contextTasks;
+  const allRoommates = scheduleData?.roommates || contextRoommates;
+
   // Tasks for selected day plus 'Setiap Hari'
-  const dayTasks = tasks.filter(t => t.assignedDay === selectedDay || t.assignedDay === 'Setiap Hari');
+  const dayTasks = allTasks.filter(t => t.assignedDay === selectedDay || t.assignedDay === 'Setiap Hari');
 
   // Assigned Roommates on selected day
   const assignedRoommateIds = Array.from(new Set(dayTasks.map(t => t.assignedRoommateId)));
-  const assignedRoommates = roommates.filter(r => assignedRoommateIds.includes(r.id));
+  const assignedRoommates = allRoommates.filter(r => assignedRoommateIds.includes(r.id));
 
   return (
     <View style={styles.container}>
@@ -32,6 +105,14 @@ export default function ScheduleScreen() {
         style={styles.content}
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
+        refreshControl={
+          <RefreshControl
+            refreshing={loading}
+            onRefresh={() => { refetch(); }}
+            colors={[COLORS.primary]}
+            tintColor={COLORS.primary}
+          />
+        }
       >
         {/* Title */}
         <View style={styles.topSection}>
@@ -39,76 +120,89 @@ export default function ScheduleScreen() {
           <Text style={styles.pageSub}>Pembagian tugas kebersihan harian untuk masing-masing anak kos.</Text>
         </View>
 
-        {/* Auto Rotate Banner Button */}
-        <View style={styles.rotateCard}>
-          <View style={styles.rotateTextCol}>
-            <Text style={styles.rotateTitle}>Rotasi Piket Otomatis ⚡</Text>
-            <Text style={styles.rotateSub}>
-              Acak tugas secara adil di antara semua penghuni kos setiap minggunya.
-            </Text>
-          </View>
-
-          <Pressable 
-            onPress={rotateWeeklySchedule}
-            style={({ pressed }) => [styles.rotateBtn, pressed && styles.pressed]}
-          >
-            <Ionicons name="shuffle-outline" size={16} color="#FFFFFF" style={{ marginRight: 4 }} />
-            <Text style={styles.rotateBtnText}>Acak Jadwal</Text>
-          </Pressable>
-        </View>
-
-        {/* Days Selector Tabs */}
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.daysScrollView}>
-          {daysList.map(d => {
-            const count = tasks.filter(t => t.assignedDay === d || t.assignedDay === 'Setiap Hari').length;
-            const isSelected = selectedDay === d;
-
-            return (
-              <Pressable
-                key={d}
-                onPress={() => setSelectedDay(d)}
-                style={[styles.dayCard, isSelected && styles.dayCardActive]}
-              >
-                <Text style={[styles.dayName, isSelected && styles.dayNameActive]}>{d}</Text>
-                <View style={[styles.dayCountBadge, isSelected && styles.dayCountBadgeActive]}>
-                  <Text style={[styles.dayCountText, isSelected && styles.dayCountTextActive]}>
-                    {count} Tugas
-                  </Text>
-                </View>
-              </Pressable>
-            );
-          })}
-        </ScrollView>
-
-        {/* Selected Day Summary Banner */}
-        <View style={styles.dayBanner}>
-          <View style={styles.dayBannerLeft}>
-            <View style={styles.dayIconBox}>
-              <Ionicons name="calendar" size={20} color={COLORS.primary} />
-            </View>
-            <View>
-              <Text style={styles.dayBannerTitle}>Piket Hari {selectedDay}</Text>
-              <Text style={styles.dayBannerSub}>
-                {assignedRoommates.length > 0 
-                  ? `Petugas: ${assignedRoommates.map(r => r.name).join(', ')}`
-                  : 'Belum ada petugas yang ditugaskan.'}
+        {/* Centralized ApiStateView Handling 5 UI States Secara Otomatis */}
+        <ApiStateView
+          uiState={uiState}
+          error={apiError}
+          isOffline={isOffline}
+          onRetry={retry}
+          loadingMessage="Memuat jadwal mingguan... Mohon tunggu sebentar"
+          emptyTitle="Belum Ada Jadwal Piket"
+          emptyMessage="Data jadwal piket kos saat ini belum tersedia di server RuangKos."
+          onEmptyAction={refetch}
+          emptyActionLabel="Segarkan Jadwal"
+        >
+          {/* Auto Rotate Banner Button */}
+          <View style={styles.rotateCard}>
+            <View style={styles.rotateTextCol}>
+              <Text style={styles.rotateTitle}>Rotasi Piket Otomatis ⚡</Text>
+              <Text style={styles.rotateSub}>
+                Acak tugas secara adil di antara semua penghuni kos setiap minggunya.
               </Text>
             </View>
-          </View>
-        </View>
 
-        {/* Tasks List */}
-        {dayTasks.length === 0 ? (
-          <View style={styles.emptyCard}>
-            <Ionicons name="sparkles-outline" size={42} color={COLORS.textMuted} />
-            <Text style={styles.emptyTitle}>Libur Piket Hari {selectedDay}!</Text>
-            <Text style={styles.emptySub}>Tidak ada tugas khusus yang dijadwalkan untuk hari ini.</Text>
+            <Pressable 
+              onPress={rotateWeeklySchedule}
+              style={({ pressed }) => [styles.rotateBtn, pressed && styles.pressed]}
+            >
+              <Ionicons name="shuffle-outline" size={16} color="#FFFFFF" style={{ marginRight: 4 }} />
+              <Text style={styles.rotateBtnText}>Acak Jadwal</Text>
+            </Pressable>
           </View>
-        ) : (
-          dayTasks.map(task => (
-            <TaskCard key={task.id} task={task} />
-          ))
-        )}
+
+          {/* Days Selector Tabs */}
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.daysScrollView}>
+            {daysList.map(d => {
+              const count = allTasks.filter(t => t.assignedDay === d || t.assignedDay === 'Setiap Hari').length;
+              const isSelected = selectedDay === d;
+
+              return (
+                <Pressable
+                  key={d}
+                  onPress={() => setSelectedDay(d)}
+                  style={[styles.dayCard, isSelected && styles.dayCardActive]}
+                >
+                  <Text style={[styles.dayName, isSelected && styles.dayNameActive]}>{d}</Text>
+                  <View style={[styles.dayCountBadge, isSelected && styles.dayCountBadgeActive]}>
+                    <Text style={[styles.dayCountText, isSelected && styles.dayCountTextActive]}>
+                      {count} Tugas
+                    </Text>
+                  </View>
+                </Pressable>
+              );
+            })}
+          </ScrollView>
+
+          {/* Selected Day Summary Banner */}
+          <View style={styles.dayBanner}>
+            <View style={styles.dayBannerLeft}>
+              <View style={styles.dayIconBox}>
+                <Ionicons name="calendar" size={20} color={COLORS.primary} />
+              </View>
+              <View>
+                <Text style={styles.dayBannerTitle}>Piket Hari {selectedDay}</Text>
+                <Text style={styles.dayBannerSub}>
+                  {assignedRoommates.length > 0 
+                    ? `Petugas: ${assignedRoommates.map(r => r.name).join(', ')}`
+                    : 'Belum ada petugas yang ditugaskan.'}
+                </Text>
+              </View>
+            </View>
+          </View>
+
+          {/* Tasks List */}
+          {dayTasks.length === 0 ? (
+            <View style={styles.emptyCard}>
+              <Ionicons name="sparkles-outline" size={42} color={COLORS.textMuted} />
+              <Text style={styles.emptyTitle}>Libur Piket Hari {selectedDay}!</Text>
+              <Text style={styles.emptySub}>Tidak ada tugas khusus yang dijadwalkan untuk hari ini.</Text>
+            </View>
+          ) : (
+            dayTasks.map(task => (
+              <TaskCard key={task.id} task={task} />
+            ))
+          )}
+        </ApiStateView>
 
         <View style={{ height: 40 }} />
       </ScrollView>
@@ -154,15 +248,16 @@ const styles = StyleSheet.create({
     marginTop: 2,
   },
   rotateCard: {
+    backgroundColor: COLORS.surface,
+    borderRadius: RADIUS.xl,
+    padding: SPACING.md,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    backgroundColor: '#EEF2FF',
-    borderRadius: RADIUS.lg,
-    padding: SPACING.md,
     marginBottom: SPACING.md,
     borderWidth: 1,
-    borderColor: COLORS.primaryLight,
+    borderColor: COLORS.surfaceBorder,
+    ...SHADOWS.small,
   },
   rotateTextCol: {
     flex: 1,
@@ -170,29 +265,26 @@ const styles = StyleSheet.create({
   },
   rotateTitle: {
     fontSize: 14,
-    fontWeight: '800',
-    color: COLORS.primary,
+    fontWeight: '700',
+    color: COLORS.text,
   },
   rotateSub: {
     fontSize: 11,
-    color: COLORS.textSecondary,
+    color: COLORS.textMuted,
     marginTop: 2,
   },
   rotateBtn: {
+    backgroundColor: COLORS.secondary,
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: COLORS.primary,
     paddingHorizontal: 12,
     paddingVertical: 8,
     borderRadius: RADIUS.md,
   },
   rotateBtnText: {
-    color: '#FFFFFF',
     fontSize: 12,
     fontWeight: '700',
-  },
-  pressed: {
-    opacity: 0.75,
+    color: '#FFFFFF',
   },
   daysScrollView: {
     marginBottom: SPACING.md,
@@ -200,22 +292,21 @@ const styles = StyleSheet.create({
   dayCard: {
     backgroundColor: COLORS.surface,
     borderRadius: RADIUS.lg,
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-    marginRight: 10,
+    paddingVertical: 10,
+    paddingHorizontal: 14,
+    marginRight: 8,
+    alignItems: 'center',
     borderWidth: 1,
     borderColor: COLORS.surfaceBorder,
-    alignItems: 'center',
-    minWidth: 85,
-    ...SHADOWS.small,
+    minWidth: 78,
   },
   dayCardActive: {
     backgroundColor: COLORS.primary,
     borderColor: COLORS.primary,
   },
   dayName: {
-    fontSize: 14,
-    fontWeight: '800',
+    fontSize: 13,
+    fontWeight: '700',
     color: COLORS.text,
     marginBottom: 4,
   },
@@ -223,10 +314,10 @@ const styles = StyleSheet.create({
     color: '#FFFFFF',
   },
   dayCountBadge: {
-    backgroundColor: COLORS.background,
+    backgroundColor: '#EEF2FF',
     paddingHorizontal: 6,
     paddingVertical: 2,
-    borderRadius: RADIUS.sm,
+    borderRadius: RADIUS.full,
   },
   dayCountBadgeActive: {
     backgroundColor: 'rgba(255, 255, 255, 0.25)',
@@ -234,64 +325,62 @@ const styles = StyleSheet.create({
   dayCountText: {
     fontSize: 10,
     fontWeight: '700',
-    color: COLORS.textSecondary,
+    color: COLORS.primary,
   },
   dayCountTextActive: {
     color: '#FFFFFF',
   },
   dayBanner: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
     backgroundColor: COLORS.surface,
     borderRadius: RADIUS.lg,
     padding: SPACING.md,
     marginBottom: SPACING.md,
     borderWidth: 1,
     borderColor: COLORS.surfaceBorder,
+    ...SHADOWS.small,
   },
   dayBannerLeft: {
     flexDirection: 'row',
     alignItems: 'center',
-    flex: 1,
   },
   dayIconBox: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
+    width: 40,
+    height: 40,
+    borderRadius: 20,
     backgroundColor: '#EEF2FF',
     justifyContent: 'center',
     alignItems: 'center',
     marginRight: 12,
   },
   dayBannerTitle: {
-    fontSize: 15,
-    fontWeight: '800',
+    fontSize: 14,
+    fontWeight: '700',
     color: COLORS.text,
   },
   dayBannerSub: {
     fontSize: 12,
     color: COLORS.textSecondary,
-    marginTop: 1,
+    marginTop: 2,
   },
   emptyCard: {
     backgroundColor: COLORS.surface,
-    borderRadius: RADIUS.lg,
+    borderRadius: RADIUS.xl,
     padding: SPACING.xl,
     alignItems: 'center',
     borderWidth: 1,
     borderColor: COLORS.surfaceBorder,
-    marginTop: 10,
+    borderStyle: 'dashed',
+    marginTop: SPACING.sm,
   },
   emptyTitle: {
-    fontSize: 16,
+    fontSize: 15,
     fontWeight: '700',
     color: COLORS.text,
     marginTop: 10,
   },
   emptySub: {
     fontSize: 12,
-    color: COLORS.textSecondary,
+    color: COLORS.textMuted,
     textAlign: 'center',
     marginTop: 4,
   },
@@ -305,9 +394,14 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.primary,
     justifyContent: 'center',
     alignItems: 'center',
-    ...SHADOWS.large,
+    ...SHADOWS.medium,
   },
   fabPressed: {
     transform: [{ scale: 0.94 }],
+    opacity: 0.9,
+  },
+  pressed: {
+    opacity: 0.7,
+    transform: [{ scale: 0.98 }],
   },
 });

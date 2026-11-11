@@ -38,7 +38,7 @@ export default function TabLayout() {
             <Ionicons
               name={focused ? 'home' : 'home-outline'}
               size={22}
-              color={color}
+              color={typeof color === 'string' ? color : undefined}
             />
           ),
         }}
@@ -51,7 +51,7 @@ export default function TabLayout() {
             <Ionicons
               name={focused ? 'checkbox' : 'checkbox-outline'}
               size={22}
-              color={color}
+              color={typeof color === 'string' ? color : undefined}
             />
           ),
         }}
@@ -64,7 +64,7 @@ export default function TabLayout() {
             <Ionicons
               name={focused ? 'calendar' : 'calendar-outline'}
               size={22}
-              color={color}
+              color={typeof color === 'string' ? color : undefined}
             />
           ),
         }}
@@ -77,7 +77,7 @@ export default function TabLayout() {
             <Ionicons
               name={focused ? 'people' : 'people-outline'}
               size={22}
-              color={color}
+              color={typeof color === 'string' ? color : undefined}
             />
           ),
         }}
@@ -90,7 +90,7 @@ export default function TabLayout() {
             <Ionicons
               name={focused ? 'stats-chart' : 'stats-chart-outline'}
               size={22}
-              color={color}
+              color={typeof color === 'string' ? color : undefined}
             />
           ),
         }}
