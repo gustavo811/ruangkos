@@ -24,6 +24,13 @@ Membangun aplikasi mobile yang membantu pengguna membuat jadwal kebersihan, memb
 | **Pembagian Tugas** | Menentukan siapa yang bertugas setiap hari & acak rotasi mingguan. |
 | **Riwayat Kebersihan** | Melihat daftar tugas yang sudah selesai dan papan peringkat rajin piket. |
 
+## State Management & App Lifecycle (Sprint 10)
+
+Aplikasi mengimplementasikan pengelolaan state lintas halaman, persistensi, dan respons App Lifecycle:
+1. **Global State (`AuthContext` & `AppContext`)** — Data profil pengguna (`name`, `roomNumber`, `kosName`, `role`) dan preferensi tema (`light` / `dark`) dibagikan dari sumber tunggal ke Home, Profile, Settings, dan Header.
+2. **Persistence & Hydration (`AsyncStorage`)** — Profil pengguna, preferensi tema, tugas piket, dan snapshot lifecycle disimpan ke `AsyncStorage` serta dipulihkan otomatis (*rehydration*) saat aplikasi dimulai ulang.
+3. **App Lifecycle (`AppState`)** — `LifecycleContext` berlangganan event `AppState.addEventListener('change', ...)` untuk mendeteksi transisi `active`, `inactive`, dan `background`, menyimpan snapshot state saat ke background, memverifikasi konsistensi saat kembali ke foreground, serta membersihkan listener dengan `subscription.remove()`.
+
 ## Location-Based Features (`expo-location` & `react-native-maps`)
 
 Aplikasi dilengkapi modul pelacakan lokasi & geofencing:

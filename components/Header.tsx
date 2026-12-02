@@ -12,7 +12,7 @@ import { UserProfileModal } from './UserProfileModal';
 
 export const Header: React.FC = () => {
   const router = useRouter();
-  const { settings } = useApp();
+  const { settings, themeColors } = useApp();
   const { user } = useAuth();
   const { isShaking, vibrationActive, shakeCount } = useSensor();
   const { unreadCount, permissionStatus } = useNotifications();
@@ -24,19 +24,29 @@ export const Header: React.FC = () => {
   };
 
   return (
-    <View style={styles.container}>
+    <View
+      style={[
+        styles.container,
+        {
+          backgroundColor: themeColors.surface,
+          borderBottomColor: themeColors.surfaceBorder,
+        },
+      ]}
+    >
       <View style={styles.leftRow}>
         <View style={styles.logoBadge}>
           <Ionicons name="sparkles" size={20} color="#FFFFFF" />
         </View>
         <View>
           <View style={styles.titleRow}>
-            <Text style={styles.appName}>RuangKos</Text>
+            <Text style={[styles.appName, { color: themeColors.text }]}>RuangKos</Text>
             <View style={styles.kelompokChip}>
               <Text style={styles.kelompokText}>K-21</Text>
             </View>
           </View>
-          <Text style={styles.subtitle}>{user?.kosName || settings.kosName || 'RuangKos Melati 21'}</Text>
+          <Text style={[styles.subtitle, { color: themeColors.textSecondary }]}>
+            {user?.kosName || settings.kosName || 'RuangKos Melati 21'}
+          </Text>
         </View>
       </View>
 

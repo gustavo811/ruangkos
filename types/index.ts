@@ -52,6 +52,7 @@ export interface AppSettings {
   autoRotateWeekly: boolean;
   kosName: string;
   roomNumber: string;
+  themeMode?: 'light' | 'dark';
 }
 
 export interface AuthUser {
@@ -218,4 +219,15 @@ export interface GeofenceEvent {
   distanceMeters: number;
   timestamp: string;
   source: 'gps_live' | 'simulation';
+}
+
+export type LifecycleStateLabel = 'active' | 'inactive' | 'background' | 'unknown' | 'extension';
+
+export interface LifecycleLogItem {
+  id: string;
+  fromState: string;
+  toState: string;
+  timestamp: string;
+  note: string;
+  source: 'os_event' | 'simulation' | 'system';
 }

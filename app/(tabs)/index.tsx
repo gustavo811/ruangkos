@@ -14,6 +14,7 @@ import { TaskCard } from '../../components/TaskCard';
 import { COLORS, RADIUS, SHADOWS, SPACING } from '../../constants/theme';
 import { useApp } from '../../context/AppContext';
 import { useAuth } from '../../context/AuthContext';
+import { useLifecycle } from '../../context/LifecycleContext';
 import { useLocationTracking } from '../../context/LocationContext';
 import { useNotifications } from '../../context/NotificationContext';
 import { ApiService } from '../../services/apiService';
@@ -21,8 +22,9 @@ import { DayOfWeek } from '../../types';
 
 export default function HomeScreen() {
   const router = useRouter();
-  const { tasks, roommates, rotateWeeklySchedule } = useApp();
-  const { token } = useAuth();
+  const { tasks, roommates, rotateWeeklySchedule, themeColors, themeMode } = useApp();
+  const { token, user } = useAuth();
+  const { currentAppState } = useLifecycle();
   const {
     permissionStatus,
     registeredDevice,
@@ -72,7 +74,7 @@ export default function HomeScreen() {
   const todayDutyRoommates = roommates.filter(r => todayRoommateIds.includes(r.id));
 
   return (
-    <View style={styles.container}>
+    <View style={[styles.container, { backgroundColor: themeColors.background }]}>
       <Header />
 
       <ScrollView
@@ -80,6 +82,36 @@ export default function HomeScreen() {
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
       >
+        {/* Global State Greeting Banner (Synced with Profile & Settings) */}
+        <View
+          style={[
+            styles.greetingCard,
+            { backgroundColor: themeColors.surface, borderColor: themeColors.surfaceBorder },
+          ]}
+        >
+          <View style={[styles.greetingAvatar, { backgroundColor: user?.avatarColor || COLORS.primary }]}>
+            <Text style={styles.greetingAvatarText}>{(user?.name || 'R')[0]}</Text>
+          </View>
+          <View style={{ flex: 1 }}>
+            <Text style={[styles.greetingTitle, { color: themeColors.text }]}>
+              Halo, {user?.name || 'Penghuni Kos'}!
+            </Text>
+            <Text style={[styles.greetingSub, { color: themeColors.textSecondary }]}>
+              {user?.role || 'Penghuni'} • {user?.roomNumber || 'Kamar'} • {user?.kosName || 'RuangKos'}
+            </Text>
+          </View>
+          <View style={styles.themePill}>
+            <Ionicons
+              name={themeMode === 'dark' ? 'moon' : 'sunny'}
+              size={12}
+              color={COLORS.primary}
+            />
+            <Text style={styles.themePillText}>
+              {themeMode === 'dark' ? 'Gelap' : 'Terang'}
+            </Text>
+          </View>
+        </View>
+
         {/* Progress & Overview Card */}
         <CleanlinessProgressCard onAddTask={() => setModalVisible(true)} />
 
@@ -155,6 +187,36 @@ export default function HomeScreen() {
             </Text>
           </View>
           <Ionicons name="chevron-forward" size={18} color={COLORS.secondary} />
+        </Pressable>
+
+        {/* State Management & App Lifecycle Card (Sprint 10) */}
+        <Pressable
+          onPress={() => router.push('/lifecycle' as any)}
+          style={({ pressed }) => [
+            styles.lifecycleCard,
+            { backgroundColor: themeColors.surface, borderColor: '#C4B5FD' },
+            pressed && styles.pressed,
+          ]}
+        >
+          <View style={styles.lifecycleCardIcon}>
+            <Ionicons name="pulse" size={20} color="#FFFFFF" />
+          </View>
+          <View style={{ flex: 1 }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+              <Text style={[styles.pushCardTitle, { color: themeColors.text }]}>
+                State Management & App Lifecycle
+              </Text>
+              <View style={styles.lifecyclePill}>
+                <Text style={styles.lifecyclePillText}>
+                  {currentAppState.toUpperCase()}
+                </Text>
+              </View>
+            </View>
+            <Text style={[styles.pushCardSub, { color: themeColors.textSecondary }]} numberOfLines={1}>
+              Global State • AsyncStorage Persistence • AppState Listener
+            </Text>
+          </View>
+          <Ionicons name="chevron-forward" size={18} color={COLORS.primary} />
         </Pressable>
 
         {/* Real-time Accelerometer & Motion Detection Card */}
@@ -457,6 +519,79 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
     marginRight: 12,
+  },
+  greetingCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    borderRadius: RADIUS.lg,
+    padding: 12,
+    marginBottom: SPACING.md,
+    borderWidth: 1,
+    ...SHADOWS.small,
+  },
+  greetingAvatar: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginRight: 10,
+  },
+  greetingAvatarText: {
+    color: '#FFFFFF',
+    fontSize: 16,
+    fontWeight: '800',
+  },
+  greetingTitle: {
+    fontSize: 14,
+    fontWeight: '800',
+  },
+  greetingSub: {
+    fontSize: 11,
+    marginTop: 1,
+  },
+  themePill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    backgroundColor: '#EEF2FF',
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: RADIUS.full,
+  },
+  themePillText: {
+    fontSize: 10,
+    fontWeight: '800',
+    color: COLORS.primary,
+  },
+  lifecycleCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    borderRadius: RADIUS.lg,
+    padding: 12,
+    marginBottom: SPACING.md,
+    borderWidth: 1.5,
+    ...SHADOWS.small,
+  },
+  lifecycleCardIcon: {
+    width: 38,
+    height: 38,
+    borderRadius: 12,
+    backgroundColor: '#7C3AED',
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginRight: 12,
+  },
+  lifecyclePill: {
+    backgroundColor: '#EDE9FE',
+    paddingHorizontal: 6,
+    paddingVertical: 1,
+    borderRadius: RADIUS.full,
+  },
+  lifecyclePillText: {
+    fontSize: 9,
+    fontWeight: '800',
+    color: '#6D28D9',
   },
   geoMiniPill: {
     paddingHorizontal: 6,

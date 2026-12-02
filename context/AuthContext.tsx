@@ -56,10 +56,15 @@ interface AuthContextType {
   decodedToken: JwtPayload | null;
   isLoading: boolean;
   rememberedEmail: string;
+  profileUpdatedCount: number;
   login: (credentials: LoginCredentials) => Promise<{ success: boolean; error?: string }>;
   register: (credentials: RegisterCredentials) => Promise<{ success: boolean; error?: string }>;
   logout: () => Promise<void>;
   quickLogin: (email: string) => Promise<{ success: boolean; error?: string }>;
+  updateProfile: (
+    updates: Partial<Pick<AuthUser, 'name' | 'roomNumber' | 'kosName' | 'phone'>>
+  ) => Promise<AuthUser | null>;
+  rehydrateUserFromStorage: () => Promise<AuthUser | null>;
   refreshSecurityAudit: () => Promise<StorageAuditItem[]>;
 }
 
@@ -70,6 +75,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [token, setToken] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [rememberedEmail, setRememberedEmail] = useState('');
+  const [profileUpdatedCount, setProfileUpdatedCount] = useState(0);
 
   useEffect(() => {
     void bootstrapAuth();
@@ -297,6 +303,53 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const refreshSecurityAudit = async (): Promise<StorageAuditItem[]> => getStorageAudit();
 
+  /**
+   * Task 01 (Sprint 10): Global State Single Source of Truth
+   * Memperbarui profil pengguna secara global dan menyimpannya ke AsyncStorage.
+   */
+  const updateProfile = async (
+    updates: Partial<Pick<AuthUser, 'name' | 'roomNumber' | 'kosName' | 'phone'>>
+  ): Promise<AuthUser | null> => {
+    if (!user) return null;
+
+    const updatedUser: AuthUser = {
+      ...user,
+      name: updates.name !== undefined ? updates.name.trim() || user.name : user.name,
+      roomNumber:
+        updates.roomNumber !== undefined
+          ? updates.roomNumber.trim() || user.roomNumber
+          : user.roomNumber,
+      kosName:
+        updates.kosName !== undefined ? updates.kosName.trim() || user.kosName : user.kosName,
+      phone: updates.phone !== undefined ? updates.phone.trim() : user.phone,
+    };
+
+    await LocalStorage.setObject(STORAGE_KEYS.LOCAL_USER, updatedUser);
+
+    const accounts =
+      (await LocalStorage.getObject<any[]>(STORAGE_KEYS.LOCAL_REGISTERED_USERS)) || DEMO_ACCOUNTS;
+    const updatedAccounts = accounts.map((acc) =>
+      acc.user.id === updatedUser.id ? { ...acc, user: updatedUser } : acc
+    );
+    await LocalStorage.setObject(STORAGE_KEYS.LOCAL_REGISTERED_USERS, updatedAccounts);
+
+    setUser(updatedUser);
+    setProfileUpdatedCount((c) => c + 1);
+    triggerHaptic('success');
+    return updatedUser;
+  };
+
+  /**
+   * Task 02 (Sprint 10): Rehydrate active user directly from AsyncStorage.
+   */
+  const rehydrateUserFromStorage = async (): Promise<AuthUser | null> => {
+    const storedUser = await LocalStorage.getObject<AuthUser>(STORAGE_KEYS.LOCAL_USER);
+    if (storedUser) {
+      setUser(storedUser);
+    }
+    return storedUser;
+  };
+
   const decodedToken = token ? decodeJwt(token)?.payload || null : null;
 
   return (
@@ -307,10 +360,13 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         decodedToken,
         isLoading,
         rememberedEmail,
+        profileUpdatedCount,
         login,
         register,
         logout,
         quickLogin,
+        updateProfile,
+        rehydrateUserFromStorage,
         refreshSecurityAudit,
       }}
     >

@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useEffect } from 'react';
+import React, { createContext, useCallback, useContext, useState, useEffect } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Haptics from 'expo-haptics';
 import {
@@ -15,6 +15,7 @@ import {
   INITIAL_HISTORY, 
   INITIAL_SETTINGS 
 } from '../constants/initialData';
+import { AppThemeColors, ThemeMode, getThemeColors } from '../constants/theme';
 
 interface AppContextType {
   tasks: Task[];
@@ -52,6 +53,15 @@ interface AppContextType {
   updateSettings: (newSettings: Partial<AppSettings>) => Promise<void>;
   resetToDefaultData: () => Promise<void>;
 
+  // Theme & Persistence Hydration (Sprint 10)
+  themeMode: ThemeMode;
+  themeColors: AppThemeColors;
+  setThemeMode: (mode: ThemeMode) => Promise<void>;
+  toggleThemeMode: () => Promise<void>;
+  hydratedAt: string | null;
+  lastPersistedAt: string | null;
+  rehydrateFromStorage: () => Promise<void>;
+
   // Stats
   cleanlinessScore: number;
 }
@@ -72,13 +82,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [settings, setSettings] = useState<AppSettings>(INITIAL_SETTINGS);
   const [activeNotification, setActiveNotification] = useState<ActiveInAppNotification | null>(null);
   const [isLoaded, setIsLoaded] = useState(false);
+  const [hydratedAt, setHydratedAt] = useState<string | null>(null);
+  const [lastPersistedAt, setLastPersistedAt] = useState<string | null>(null);
 
-  // Load state on mount
-  useEffect(() => {
-    loadData();
-  }, []);
-
-  const loadData = async () => {
+  const loadData = useCallback(async () => {
     try {
       const tasksJson = await AsyncStorage.getItem(STORAGE_KEYS.TASKS);
       const roommatesJson = await AsyncStorage.getItem(STORAGE_KEYS.ROOMMATES);
@@ -94,9 +101,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       if (historyJson) setHistory(JSON.parse(historyJson));
       else setHistory(INITIAL_HISTORY);
 
-      if (settingsJson) setSettings(JSON.parse(settingsJson));
+      if (settingsJson) setSettings({ ...INITIAL_SETTINGS, ...JSON.parse(settingsJson) });
       else setSettings(INITIAL_SETTINGS);
 
+      setHydratedAt(new Date().toISOString());
     } catch (e) {
       console.error('Failed to load storage data:', e);
       setTasks(INITIAL_TASKS);
@@ -106,7 +114,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     } finally {
       setIsLoaded(true);
     }
-  };
+  }, []);
+
+  // Load state on mount (Hydration)
+  useEffect(() => {
+    void loadData();
+  }, [loadData]);
 
   // Helper to trigger haptics
   const triggerHaptic = (type: 'success' | 'medium' | 'light' = 'medium') => {
@@ -288,6 +301,24 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     const updated = { ...settings, ...newSettings };
     setSettings(updated);
     await AsyncStorage.setItem(STORAGE_KEYS.SETTINGS, JSON.stringify(updated));
+    setLastPersistedAt(new Date().toISOString());
+  };
+
+  const themeMode: ThemeMode = settings.themeMode || 'light';
+  const themeColors = getThemeColors(themeMode);
+
+  const setThemeMode = async (mode: ThemeMode) => {
+    await updateSettings({ themeMode: mode });
+    triggerHaptic('light');
+  };
+
+  const toggleThemeMode = async () => {
+    await setThemeMode(themeMode === 'light' ? 'dark' : 'light');
+  };
+
+  const rehydrateFromStorage = async () => {
+    await loadData();
+    triggerHaptic('success');
   };
 
   const resetToDefaultData = async () => {
@@ -331,6 +362,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         dismissNotification,
         updateSettings,
         resetToDefaultData,
+        themeMode,
+        themeColors,
+        setThemeMode,
+        toggleThemeMode,
+        hydratedAt,
+        lastPersistedAt,
+        rehydrateFromStorage,
         cleanlinessScore,
       }}
     >
