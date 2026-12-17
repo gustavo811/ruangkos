@@ -159,4 +159,5 @@ export const INITIAL_SETTINGS: AppSettings = {
   autoRotateWeekly: true,
   kosName: 'RuangKos Melati 21',
   roomNumber: 'Kamar 204',
+  themeMode: 'light',
 };

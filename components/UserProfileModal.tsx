@@ -9,10 +9,12 @@ import {
   ScrollView,
   StyleSheet,
   Text,
+  TextInput,
   View,
 } from 'react-native';
 import { COLORS, RADIUS, SHADOWS, SPACING } from '../constants/theme';
 import { DEMO_ACCOUNTS, useAuth } from '../context/AuthContext';
+import { useApp } from '../context/AppContext';
 import { ApiLogItem, StorageAuditItem } from '../types';
 import { ApiService, subscribeApiLogs } from '../services/apiService';
 
@@ -23,9 +25,14 @@ interface UserProfileModalProps {
 
 export const UserProfileModal: React.FC<UserProfileModalProps> = ({ visible, onClose }) => {
   const router = useRouter();
-  const { user, token, decodedToken, logout, quickLogin, refreshSecurityAudit } = useAuth();
+  const { user, token, decodedToken, logout, quickLogin, updateProfile, refreshSecurityAudit } = useAuth();
+  const { triggerNotification, updateSettings } = useApp();
 
   const [activeTab, setActiveTab] = useState<'profile' | 'storage' | 'jwt'>('profile');
+  const [editName, setEditName] = useState('');
+  const [editRoom, setEditRoom] = useState('');
+  const [editKos, setEditKos] = useState('');
+  const [isSavingProfile, setIsSavingProfile] = useState(false);
   const [auditItems, setAuditItems] = useState<StorageAuditItem[]>([]);
   const [isLoadingAudit, setIsLoadingAudit] = useState(false);
   const [apiLogs, setApiLogs] = useState<ApiLogItem[]>([]);
@@ -55,10 +62,38 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({ visible, onC
   useEffect(() => {
     if (visible) {
       queueMicrotask(() => {
+        if (user) {
+          setEditName(user.name);
+          setEditRoom(user.roomNumber);
+          setEditKos(user.kosName);
+        }
         void loadAudit();
       });
     }
-  }, [visible, loadAudit]);
+  }, [visible, loadAudit, user]);
+
+  const handleSaveProfileChanges = async () => {
+    if (!editName.trim()) return;
+    setIsSavingProfile(true);
+    try {
+      await updateProfile({
+        name: editName.trim(),
+        roomNumber: editRoom.trim(),
+        kosName: editKos.trim(),
+      });
+      await updateSettings({
+        kosName: editKos.trim(),
+        roomNumber: editRoom.trim(),
+      });
+      triggerNotification(
+        '✅ Profil Global Diperbarui',
+        `Perubahan nama "${editName.trim()}" langsung tersinkron ke Home, Profile & Settings.`
+      );
+      void loadAudit();
+    } finally {
+      setIsSavingProfile(false);
+    }
+  };
 
   const handleLogout = async () => {
     onClose();
@@ -229,6 +264,70 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({ visible, onC
                       <Text style={styles.infoValue}>{user.phone}</Text>
                     </View>
                   ) : null}
+                </View>
+
+                {/* Task 01 (Sprint 10): Edit Global Profile */}
+                <View style={styles.sectionCard}>
+                  <Text style={styles.sectionCardTitle}>✏️ Edit Profil (Global State)</Text>
+                  <Text style={styles.sectionCardSub}>
+                    Perubahan di sini langsung tampil di Home, Header, Profile & Settings:
+                  </Text>
+
+                  <Text style={styles.editFieldLabel}>Nama Lengkap</Text>
+                  <TextInput
+                    style={styles.editFieldInput}
+                    value={editName}
+                    onChangeText={setEditName}
+                    placeholder="Nama penghuni..."
+                    placeholderTextColor={COLORS.textMuted}
+                  />
+
+                  <View style={styles.editTwoCol}>
+                    <View style={{ flex: 1 }}>
+                      <Text style={styles.editFieldLabel}>Nomor Kamar</Text>
+                      <TextInput
+                        style={styles.editFieldInput}
+                        value={editRoom}
+                        onChangeText={setEditRoom}
+                        placeholder="Kamar 101"
+                        placeholderTextColor={COLORS.textMuted}
+                      />
+                    </View>
+                    <View style={{ flex: 1 }}>
+                      <Text style={styles.editFieldLabel}>Nama Kos</Text>
+                      <TextInput
+                        style={styles.editFieldInput}
+                        value={editKos}
+                        onChangeText={setEditKos}
+                        placeholder="RuangKos Melati 21"
+                        placeholderTextColor={COLORS.textMuted}
+                      />
+                    </View>
+                  </View>
+
+                  <View style={styles.editActionsRow}>
+                    <Pressable
+                      onPress={() => void handleSaveProfileChanges()}
+                      disabled={isSavingProfile}
+                      style={({ pressed }) => [styles.saveProfileBtn, pressed && styles.btnPressed]}
+                    >
+                      <Ionicons name="checkmark-circle" size={16} color="#FFFFFF" style={{ marginRight: 5 }} />
+                      <Text style={styles.saveProfileBtnText}>
+                        {isSavingProfile ? 'Menyimpan...' : 'Simpan Profil'}
+                      </Text>
+                    </Pressable>
+
+                    <Pressable
+                      onPress={() => {
+                        onClose();
+                        router.push('/lifecycle' as any);
+                      }}
+                      style={({ pressed }) => [styles.lifecycleNavBtn, pressed && styles.btnPressed]}
+                    >
+                      <Ionicons name="pulse-outline" size={15} color={COLORS.primary} style={{ marginRight: 4 }} />
+                      <Text style={styles.lifecycleNavBtnText}>Lifecycle</Text>
+                    </Pressable>
+                  </View>
                 </View>
 
                 {/* Quick Switch Demo Account */}
@@ -683,6 +782,60 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: '700',
     color: COLORS.text,
+  },
+  editFieldLabel: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: COLORS.textSecondary,
+    marginBottom: 4,
+  },
+  editFieldInput: {
+    backgroundColor: COLORS.surface,
+    borderWidth: 1,
+    borderColor: COLORS.surfaceBorder,
+    borderRadius: RADIUS.sm,
+    paddingHorizontal: 10,
+    paddingVertical: 8,
+    fontSize: 13,
+    color: COLORS.text,
+    marginBottom: 8,
+  },
+  editTwoCol: {
+    flexDirection: 'row',
+    gap: 8,
+  },
+  editActionsRow: {
+    flexDirection: 'row',
+    gap: 8,
+    marginTop: 2,
+  },
+  saveProfileBtn: {
+    flex: 1.5,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: COLORS.primary,
+    borderRadius: RADIUS.md,
+    paddingVertical: 10,
+  },
+  saveProfileBtnText: {
+    color: '#FFFFFF',
+    fontSize: 12,
+    fontWeight: '800',
+  },
+  lifecycleNavBtn: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#EEF2FF',
+    borderRadius: RADIUS.md,
+    paddingVertical: 10,
+  },
+  lifecycleNavBtnText: {
+    color: COLORS.primary,
+    fontSize: 12,
+    fontWeight: '800',
   },
   switchItem: {
     flexDirection: 'row',

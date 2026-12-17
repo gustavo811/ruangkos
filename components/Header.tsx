@@ -1,55 +1,59 @@
 import React, { useState } from 'react';
 import { StyleSheet, Text, View, Pressable } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { useRouter } from 'expo-router';
 import { useApp } from '../context/AppContext';
 import { useAuth } from '../context/AuthContext';
+import { useSensor } from '../context/SensorContext';
+import { useNotifications } from '../context/NotificationContext';
 import { COLORS, RADIUS, SHADOWS, SPACING } from '../constants/theme';
 import { ProjectInfoModal } from './ProjectInfoModal';
 import { UserProfileModal } from './UserProfileModal';
 import { SensorMotionModal } from './SensorMotionModal';
 
 export const Header: React.FC = () => {
-  const { settings, triggerNotification, tasks } = useApp();
+  const router = useRouter();
+  const { settings, themeColors } = useApp();
   const { user } = useAuth();
+  const { isShaking, vibrationActive, shakeCount } = useSensor();
+  const { unreadCount, permissionStatus } = useNotifications();
   const [modalVisible, setModalVisible] = useState(false);
   const [profileModalVisible, setProfileModalVisible] = useState(false);
   const [sensorModalVisible, setSensorModalVisible] = useState(false);
 
-  // Quick action to test auto notification
-  const handleTestNotification = () => {
-    const pending = tasks.filter(t => !t.isCompleted);
-    if (pending.length > 0) {
-      const first = pending[0];
-      triggerNotification(
-        '🔔 Pengingat Kebersihan Kos!',
-        `Jangan lupa tugas "${first.title}" (Jam ${first.time})`
-      );
-    } else {
-      triggerNotification(
-        '✨ Semua Kos Bersih!',
-        'Luar biasa! Tidak ada tugas kebersihan yang tertunda hari ini.'
-      );
-    }
+  const handleOpenNotifications = () => {
+    router.push('/notifications' as any);
   };
 
   return (
-    <View style={styles.container}>
+    <View
+      style={[
+        styles.container,
+        {
+          backgroundColor: themeColors.surface,
+          borderBottomColor: themeColors.surfaceBorder,
+        },
+      ]}
+    >
       <View style={styles.leftRow}>
         <View style={styles.logoBadge}>
           <Ionicons name="sparkles" size={20} color="#FFFFFF" />
         </View>
         <View>
           <View style={styles.titleRow}>
-            <Text style={styles.appName}>RuangKos</Text>
+            <Text style={[styles.appName, { color: themeColors.text }]}>RuangKos</Text>
             <View style={styles.kelompokChip}>
               <Text style={styles.kelompokText}>K-21</Text>
             </View>
           </View>
-          <Text style={styles.subtitle}>{user?.kosName || settings.kosName || 'RuangKos Melati 21'}</Text>
+          <Text style={[styles.subtitle, { color: themeColors.textSecondary }]}>
+            {user?.kosName || settings.kosName || 'RuangKos Melati 21'}
+          </Text>
         </View>
       </View>
 
       <View style={styles.rightRow}>
+<<<<<<< HEAD
         {/* Tombol Uji Sensor Accelerometer (Week 7) */}
         <Pressable 
           onPress={() => setSensorModalVisible(true)} 
@@ -63,10 +67,55 @@ export const Header: React.FC = () => {
 
         <Pressable 
           onPress={handleTestNotification} 
+=======
+        {/* Sensor API Quick Shortcut & Live Shake Status */}
+        <Pressable
+          onPress={() => router.push('/(tabs)/sensor' as any)}
+          style={({ pressed }) => [
+            styles.iconBtn,
+            (isShaking || vibrationActive) && styles.sensorBtnShaking,
+            pressed && styles.pressed,
+          ]}
+        >
+          <Ionicons
+            name={isShaking ? 'flash' : 'hardware-chip-outline'}
+            size={19}
+            color={isShaking ? '#DC2626' : COLORS.primary}
+          />
+          {shakeCount > 0 && !isShaking && (
+            <View style={styles.sensorBadgeDot}>
+              <Text style={styles.sensorBadgeDotText}>{shakeCount > 9 ? '9+' : shakeCount}</Text>
+            </View>
+          )}
+          {isShaking && <View style={styles.sensorShakeDot} />}
+        </Pressable>
+
+        <Pressable
+          onPress={() => router.push('/location' as any)}
+>>>>>>> 87d693980c60e8dee832e73a73c8c07fdcd37f79
           style={({ pressed }) => [styles.iconBtn, pressed && styles.pressed]}
         >
-          <Ionicons name="notifications-outline" size={20} color={COLORS.text} />
-          <View style={styles.notificationDot} />
+          <Ionicons name="location-outline" size={19} color={COLORS.secondary} />
+        </Pressable>
+
+        <Pressable 
+          onPress={handleOpenNotifications} 
+          style={({ pressed }) => [styles.iconBtn, pressed && styles.pressed]}
+        >
+          <Ionicons
+            name={unreadCount > 0 ? 'notifications' : 'notifications-outline'}
+            size={20}
+            color={unreadCount > 0 ? COLORS.primary : COLORS.text}
+          />
+          {unreadCount > 0 ? (
+            <View style={styles.notifCountBadge}>
+              <Text style={styles.notifCountText}>
+                {unreadCount > 9 ? '9+' : unreadCount}
+              </Text>
+            </View>
+          ) : permissionStatus !== 'granted' ? (
+            <View style={styles.notificationDot} />
+          ) : null}
         </Pressable>
 
         <Pressable 
@@ -210,6 +259,23 @@ const styles = StyleSheet.create({
     borderRadius: 4,
     backgroundColor: COLORS.accent,
   },
+  notifCountBadge: {
+    position: 'absolute',
+    top: 3,
+    right: 3,
+    minWidth: 16,
+    height: 16,
+    borderRadius: 8,
+    backgroundColor: COLORS.accent,
+    justifyContent: 'center',
+    alignItems: 'center',
+    paddingHorizontal: 3,
+  },
+  notifCountText: {
+    fontSize: 9,
+    fontWeight: '800',
+    color: '#FFFFFF',
+  },
   infoBtn: {
     width: 38,
     height: 38,
@@ -247,5 +313,36 @@ const styles = StyleSheet.create({
   pressed: {
     opacity: 0.7,
     transform: [{ scale: 0.96 }],
+  },
+  sensorBtnShaking: {
+    backgroundColor: '#FEE2E2',
+    borderWidth: 1.5,
+    borderColor: '#EF4444',
+  },
+  sensorBadgeDot: {
+    position: 'absolute',
+    top: 4,
+    right: 4,
+    backgroundColor: COLORS.primary,
+    borderRadius: 7,
+    minWidth: 14,
+    height: 14,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 2,
+  },
+  sensorBadgeDotText: {
+    fontSize: 8,
+    fontWeight: '800',
+    color: '#FFFFFF',
+  },
+  sensorShakeDot: {
+    position: 'absolute',
+    top: 6,
+    right: 6,
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+    backgroundColor: '#DC2626',
   },
 });

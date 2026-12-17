@@ -45,6 +45,53 @@ export const COLORS = {
   catLainnya: '#B2BEC3',
 };
 
+export type ThemeMode = 'light' | 'dark';
+
+export interface AppThemeColors {
+  mode: ThemeMode;
+  background: string;
+  surface: string;
+  surfaceBorder: string;
+  surfaceMuted: string;
+  text: string;
+  textSecondary: string;
+  textMuted: string;
+  primary: string;
+  primaryLight: string;
+  secondary: string;
+}
+
+export function getThemeColors(mode: ThemeMode = 'light'): AppThemeColors {
+  if (mode === 'dark') {
+    return {
+      mode: 'dark',
+      background: COLORS.darkBackground,
+      surface: COLORS.darkSurface,
+      surfaceBorder: COLORS.darkSurfaceBorder,
+      surfaceMuted: '#273549',
+      text: '#F8FAFC',
+      textSecondary: '#CBD5E1',
+      textMuted: '#94A3B8',
+      primary: '#8B7CF8',
+      primaryLight: '#6C5CE7',
+      secondary: COLORS.secondary,
+    };
+  }
+  return {
+    mode: 'light',
+    background: COLORS.background,
+    surface: COLORS.surface,
+    surfaceBorder: COLORS.surfaceBorder,
+    surfaceMuted: COLORS.surfaceMuted,
+    text: COLORS.text,
+    textSecondary: COLORS.textSecondary,
+    textMuted: COLORS.textMuted,
+    primary: COLORS.primary,
+    primaryLight: COLORS.primaryLight,
+    secondary: COLORS.secondary,
+  };
+}
+
 export const SHADOWS = {
   small: {
     shadowColor: '#6C5CE7',

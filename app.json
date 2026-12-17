@@ -45,9 +45,23 @@
       "expo-web-browser",
       "expo-secure-store",
       [
+<<<<<<< HEAD
         "expo-location",
         {
           "locationWhenInUsePermission": "Izinkan RuangKos mengakses lokasi GPS untuk memantau area kos dan pengingat piket kebersihan."
+=======
+        "expo-notifications",
+        {
+          "icon": "./assets/images/android-icon-monochrome.png",
+          "color": "#6C5CE7"
+        }
+      ],
+      [
+        "expo-location",
+        {
+          "locationAlwaysAndWhenInUsePermission": "Izinkan RuangKos mengakses lokasi untuk peta kos dan notifikasi geofencing area piket.",
+          "locationWhenInUsePermission": "Izinkan RuangKos mengakses GPS saat aplikasi digunakan untuk membaca koordinat dan jarak ke kos."
+>>>>>>> 87d693980c60e8dee832e73a73c8c07fdcd37f79
         }
       ]
     ],

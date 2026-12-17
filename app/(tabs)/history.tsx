@@ -3,13 +3,19 @@ import {
   StyleSheet, Text, View, ScrollView, Pressable, Switch, Alert, RefreshControl 
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { useRouter } from 'expo-router';
 import { Header } from '../../components/Header';
 import { ApiStateView } from '../../components/ui/ApiStateView';
 import { useApp } from '../../context/AppContext';
 import { useAuth } from '../../context/AuthContext';
+<<<<<<< HEAD
 import { useApiState } from '../../hooks/useApiState';
 import { ApiService } from '../../services/apiService';
 import { HttpError, OfflineError, TimeoutError } from '../../services/reliableApiClient';
+=======
+import { useLifecycle } from '../../context/LifecycleContext';
+import { useNotifications } from '../../context/NotificationContext';
+>>>>>>> 87d693980c60e8dee832e73a73c8c07fdcd37f79
 import { COLORS, RADIUS, SHADOWS, SPACING } from '../../constants/theme';
 import { HistoryItem } from '../../types';
 
@@ -19,7 +25,9 @@ interface HistoryResponseData {
 }
 
 export default function HistoryScreen() {
+  const router = useRouter();
   const { 
+<<<<<<< HEAD
     history: contextHistory, settings, updateSettings, resetToDefaultData, cleanlinessScore: contextScore 
   } = useApp();
   const { token } = useAuth();
@@ -85,6 +93,14 @@ export default function HistoryScreen() {
 
   const displayHistory = historyData?.history || contextHistory;
   const displayScore = historyData?.cleanlinessScore ?? contextScore;
+=======
+    history, settings, updateSettings, resetToDefaultData, cleanlinessScore,
+    themeMode, themeColors, toggleThemeMode,
+  } = useApp();
+  const { user } = useAuth();
+  const { currentAppState } = useLifecycle();
+  const { permissionStatus, registeredDevice } = useNotifications();
+>>>>>>> 87d693980c60e8dee832e73a73c8c07fdcd37f79
 
   const handleResetData = () => {
     Alert.alert(
@@ -120,7 +136,7 @@ export default function HistoryScreen() {
   };
 
   return (
-    <View style={styles.container}>
+    <View style={[styles.container, { backgroundColor: themeColors.background }]}>
       <Header />
 
       <ScrollView 
@@ -138,10 +154,13 @@ export default function HistoryScreen() {
       >
         {/* Title */}
         <View style={styles.topSection}>
-          <Text style={styles.pageTitle}>Riwayat & Pengaturan 📊</Text>
-          <Text style={styles.pageSub}>Jejak aktivitas kebersihan kos dan penyesuaian aplikasi.</Text>
+          <Text style={[styles.pageTitle, { color: themeColors.text }]}>Riwayat & Pengaturan 📊</Text>
+          <Text style={[styles.pageSub, { color: themeColors.textSecondary }]}>
+            Jejak aktivitas kebersihan kos dan penyesuaian aplikasi.
+          </Text>
         </View>
 
+<<<<<<< HEAD
         {/* Centralized ApiStateView Handling 5 UI States Secara Otomatis */}
         <ApiStateView
           uiState={uiState}
@@ -166,6 +185,41 @@ export default function HistoryScreen() {
               <Text style={[styles.statVal, { color: COLORS.secondary }]}>{displayScore}%</Text>
               <Text style={styles.statLbl}>Indeks Kebersihan</Text>
             </View>
+=======
+        {/* Global State Profile Summary in Settings */}
+        {user && (
+          <View
+            style={[
+              styles.globalProfileBox,
+              { backgroundColor: themeColors.surface, borderColor: themeColors.surfaceBorder },
+            ]}
+          >
+            <View style={{ flex: 1 }}>
+              <Text style={[styles.globalProfileKicker, { color: themeColors.primary }]}>
+                PROFIL GLOBAL TERSINKRON
+              </Text>
+              <Text style={[styles.globalProfileName, { color: themeColors.text }]}>
+                {user.name} ({user.role})
+              </Text>
+              <Text style={[styles.globalProfileSub, { color: themeColors.textSecondary }]}>
+                {user.roomNumber} • {user.kosName}
+              </Text>
+            </View>
+            <Pressable
+              onPress={() => router.push('/lifecycle' as any)}
+              style={styles.globalProfileBtn}
+            >
+              <Text style={styles.globalProfileBtnText}>Kelola</Text>
+            </Pressable>
+          </View>
+        )}
+
+        {/* Stats Summary Widget */}
+        <View style={styles.statsRow}>
+          <View style={styles.statBox}>
+            <Text style={styles.statVal}>{history.length}</Text>
+            <Text style={styles.statLbl}>Aktivitas Selesai</Text>
+>>>>>>> 87d693980c60e8dee832e73a73c8c07fdcd37f79
           </View>
 
           {/* Activity Log Section */}
@@ -249,6 +303,81 @@ export default function HistoryScreen() {
               thumbColor={settings.autoRotateWeekly ? COLORS.warning : '#FFFFFF'}
             />
           </View>
+
+          {/* Push Notification Integration Link */}
+          <Pressable
+            onPress={() => router.push('/notifications' as any)}
+            style={({ pressed }) => [styles.settingRow, styles.settingBorder, pressed && styles.pressed]}
+          >
+            <View style={styles.settingLeft}>
+              <Ionicons name="notifications-outline" size={20} color={COLORS.primary} style={{ marginRight: 10 }} />
+              <View>
+                <Text style={styles.settingTitle}>Push Notification & Expo Token</Text>
+                <Text style={styles.settingSub}>
+                  Izin: {permissionStatus} • {registeredDevice ? 'Perangkat Terdaftar' : 'Belum Terdaftar'}
+                </Text>
+              </View>
+            </View>
+            <Ionicons name="chevron-forward" size={18} color={COLORS.textMuted} />
+          </Pressable>
+
+          {/* Location-Based & Geofencing Link */}
+          <Pressable
+            onPress={() => router.push('/location' as any)}
+            style={({ pressed }) => [styles.settingRow, styles.settingBorder, pressed && styles.pressed]}
+          >
+            <View style={styles.settingLeft}>
+              <Ionicons name="location-outline" size={20} color={COLORS.secondary} style={{ marginRight: 10 }} />
+              <View>
+                <Text style={styles.settingTitle}>Lokasi GPS, Peta & Geofencing</Text>
+                <Text style={styles.settingSub}>
+                  Koordinat, Reverse Geocoding & Optimasi Baterai
+                </Text>
+              </View>
+            </View>
+            <Ionicons name="chevron-forward" size={18} color={COLORS.textMuted} />
+          </Pressable>
+
+          {/* Theme Mode Toggle (Persisted via AsyncStorage) */}
+          <View style={[styles.settingRow, styles.settingBorder]}>
+            <View style={styles.settingLeft}>
+              <Ionicons
+                name={themeMode === 'dark' ? 'moon-outline' : 'sunny-outline'}
+                size={20}
+                color={COLORS.primary}
+                style={{ marginRight: 10 }}
+              />
+              <View>
+                <Text style={styles.settingTitle}>Mode Tema Gelap</Text>
+                <Text style={styles.settingSub}>
+                  Tema aktif: {themeMode === 'dark' ? 'Gelap (Dark)' : 'Terang (Light)'} • Persisten
+                </Text>
+              </View>
+            </View>
+            <Switch
+              value={themeMode === 'dark'}
+              onValueChange={() => void toggleThemeMode()}
+              trackColor={{ false: COLORS.surfaceMuted, true: COLORS.primaryLight }}
+              thumbColor={themeMode === 'dark' ? COLORS.primary : '#FFFFFF'}
+            />
+          </View>
+
+          {/* State Management & App Lifecycle Link */}
+          <Pressable
+            onPress={() => router.push('/lifecycle' as any)}
+            style={({ pressed }) => [styles.settingRow, styles.settingBorder, pressed && styles.pressed]}
+          >
+            <View style={styles.settingLeft}>
+              <Ionicons name="pulse-outline" size={20} color="#7C3AED" style={{ marginRight: 10 }} />
+              <View>
+                <Text style={styles.settingTitle}>State Management & App Lifecycle</Text>
+                <Text style={styles.settingSub}>
+                  AppState: {currentAppState.toUpperCase()} • AsyncStorage Hydration
+                </Text>
+              </View>
+            </View>
+            <Ionicons name="chevron-forward" size={18} color={COLORS.textMuted} />
+          </Pressable>
 
           {/* Reset Button */}
           <Pressable 
@@ -410,6 +539,40 @@ const styles = StyleSheet.create({
     fontSize: 11,
     color: COLORS.textMuted,
     marginTop: 2,
+  },
+  globalProfileBox: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    borderRadius: RADIUS.lg,
+    padding: SPACING.md,
+    marginBottom: SPACING.md,
+    borderWidth: 1,
+    ...SHADOWS.small,
+  },
+  globalProfileKicker: {
+    fontSize: 10,
+    fontWeight: '800',
+    letterSpacing: 0.6,
+  },
+  globalProfileName: {
+    fontSize: 15,
+    fontWeight: '800',
+    marginTop: 2,
+  },
+  globalProfileSub: {
+    fontSize: 12,
+    marginTop: 1,
+  },
+  globalProfileBtn: {
+    backgroundColor: '#EEF2FF',
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    borderRadius: RADIUS.full,
+  },
+  globalProfileBtnText: {
+    fontSize: 12,
+    fontWeight: '800',
+    color: COLORS.primary,
   },
   resetBtn: {
     flexDirection: 'row',
