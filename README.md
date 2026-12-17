@@ -70,6 +70,13 @@ Membangun aplikasi mobile yang membantu pengguna membuat jadwal kebersihan, memb
 - **Operasi Tambahan:** Tombol hapus tugas via **`DELETE /todos/:id`**.
 - **Akses Pengujian:** Buka tab **Checklist** di navigasi bawah (mode `REST API Todo (Week 8)`).
 
+### Location Intelligence – GPS, Maps SDK, Reverse Geocoding & Geofencing
+- **Task 01 (Implement GPS Location):** Mengakses `expo-location`, meminta izin foreground (`requestForegroundPermissionsAsync`), mengambil koordinat (`getCurrentPositionAsync` & `watchPositionAsync`), serta menampilkan `Latitude`, `Longitude`, dan `Accuracy` (`± m`).
+- **Task 02 (Display Location on Map):** Menampilkan posisi pengguna & titik kos pada peta interaktif (`react-native-maps`), memusatkan kamera (`animateToRegion`), marker pengguna & marker kos, serta kontrol zoom dan recenter.
+- **Task 03A (Reverse Geocoding):** Mengubah koordinat GPS menjadi alamat terbaca (`reverseGeocodeAsync` dengan fallback OpenStreetMap Nominatim) di kartu **Alamat Saat Ini**.
+- **Task 03B (Geofencing Area Kos):** Zona radius kos (`Circle` pada peta) dengan deteksi event `ENTER` / `EXIT` dan notifikasi pengingat tugas piket kos otomatis + fitur simulasi masuk/keluar area.
+- **Akses Pengujian:** Buka tab **Lokasi** di navigasi bawah atau tombol cepat **Lokasi Kos** di Beranda.
+
 ## Akun Demo Siap Pakai (1-Klik):
 - **Ketua Kos:** `erling@ruangkos.id` / `password123` (Erling Rascals)
 - **Penghuni 1:** `rex@ruangkos.id` / `password123` (Rex)

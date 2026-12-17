@@ -3,6 +3,7 @@ import {
   StyleSheet, Text, View, ScrollView, Pressable, RefreshControl 
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { Href, useRouter } from 'expo-router';
 import { Header } from '../../components/Header';
 import { CleanlinessProgressCard } from '../../components/CleanlinessProgressCard';
 import { TaskCard } from '../../components/TaskCard';
@@ -28,6 +29,7 @@ interface DashboardResponseData {
 }
 
 export default function HomeScreen() {
+  const router = useRouter();
   const { tasks: contextTasks, roommates: contextRoommates, rotateWeeklySchedule, triggerNotification } = useApp();
   const { token } = useAuth();
   const [modalVisible, setModalVisible] = useState(false);
@@ -188,6 +190,17 @@ export default function HomeScreen() {
               <Text style={styles.actionTitle}>Pengingat</Text>
               <Text style={styles.actionSub}>Tes Notifikasi</Text>
             </Pressable>
+
+            <Pressable 
+              onPress={() => router.push('/(tabs)/location' as Href)}
+              style={({ pressed }) => [styles.actionCard, pressed && styles.pressed]}
+            >
+              <View style={[styles.actionIcon, { backgroundColor: '#FCE7F3' }]}>
+                <Ionicons name="location" size={20} color={COLORS.accent} />
+              </View>
+              <Text style={styles.actionTitle}>Lokasi Kos</Text>
+              <Text style={styles.actionSub}>GPS & Peta</Text>
+            </Pressable>
           </View>
 
           {/* Today's Duty Hero Section */}
@@ -302,30 +315,33 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: COLORS.surface,
     borderRadius: RADIUS.lg,
-    padding: SPACING.md,
+    paddingVertical: SPACING.sm + 4,
+    paddingHorizontal: SPACING.xs + 2,
     alignItems: 'center',
-    marginHorizontal: 4,
+    marginHorizontal: 3,
     borderWidth: 1,
     borderColor: COLORS.surfaceBorder,
     ...SHADOWS.small,
   },
   actionIcon: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
+    width: 38,
+    height: 38,
+    borderRadius: 19,
     justifyContent: 'center',
     alignItems: 'center',
     marginBottom: 6,
   },
   actionTitle: {
-    fontSize: 12,
+    fontSize: 11,
     fontWeight: '700',
     color: COLORS.text,
+    textAlign: 'center',
   },
   actionSub: {
-    fontSize: 10,
+    fontSize: 9,
     color: COLORS.textMuted,
     marginTop: 2,
+    textAlign: 'center',
   },
   sectionHeader: {
     flexDirection: 'row',

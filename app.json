@@ -43,7 +43,13 @@
       "expo-image",
       "expo-status-bar",
       "expo-web-browser",
-      "expo-secure-store"
+      "expo-secure-store",
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "Izinkan RuangKos mengakses lokasi GPS untuk memantau area kos dan pengingat piket kebersihan."
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true,
