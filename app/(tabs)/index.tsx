@@ -1,17 +1,25 @@
-<<<<<<< HEAD
 import React, { useState, useCallback } from 'react';
-import { 
-  StyleSheet, Text, View, ScrollView, Pressable, RefreshControl 
+import {
+  StyleSheet,
+  Text,
+  View,
+  ScrollView,
+  Pressable,
+  RefreshControl,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { Href, useRouter } from 'expo-router';
 import { Header } from '../../components/Header';
 import { CleanlinessProgressCard } from '../../components/CleanlinessProgressCard';
+import { SensorMonitorCard } from '../../components/SensorMonitorCard';
 import { TaskCard } from '../../components/TaskCard';
 import { AddTaskModal } from '../../components/AddTaskModal';
 import { ApiStateView } from '../../components/ui/ApiStateView';
 import { useApp } from '../../context/AppContext';
 import { useAuth } from '../../context/AuthContext';
+import { useLifecycle } from '../../context/LifecycleContext';
+import { useLocationTracking } from '../../context/LocationContext';
+import { useNotifications } from '../../context/NotificationContext';
 import { useApiState } from '../../hooks/useApiState';
 import { ApiService } from '../../services/apiService';
 import { HttpError, OfflineError, TimeoutError } from '../../services/reliableApiClient';
@@ -31,34 +39,13 @@ interface DashboardResponseData {
 
 export default function HomeScreen() {
   const router = useRouter();
-  const { tasks: contextTasks, roommates: contextRoommates, rotateWeeklySchedule, triggerNotification } = useApp();
-  const { token } = useAuth();
-=======
-import { Ionicons } from '@expo/vector-icons';
-import { useRouter } from 'expo-router';
-import { useEffect, useState } from 'react';
-import {
-  Pressable,
-  ScrollView,
-  StyleSheet, Text, View
-} from 'react-native';
-import { AddTaskModal } from '../../components/AddTaskModal';
-import { CleanlinessProgressCard } from '../../components/CleanlinessProgressCard';
-import { Header } from '../../components/Header';
-import { SensorMonitorCard } from '../../components/SensorMonitorCard';
-import { TaskCard } from '../../components/TaskCard';
-import { COLORS, RADIUS, SHADOWS, SPACING } from '../../constants/theme';
-import { useApp } from '../../context/AppContext';
-import { useAuth } from '../../context/AuthContext';
-import { useLifecycle } from '../../context/LifecycleContext';
-import { useLocationTracking } from '../../context/LocationContext';
-import { useNotifications } from '../../context/NotificationContext';
-import { ApiService } from '../../services/apiService';
-import { DayOfWeek } from '../../types';
-
-export default function HomeScreen() {
-  const router = useRouter();
-  const { tasks, roommates, rotateWeeklySchedule, themeColors, themeMode } = useApp();
+  const {
+    tasks: contextTasks,
+    roommates: contextRoommates,
+    rotateWeeklySchedule,
+    themeColors,
+    themeMode,
+  } = useApp();
   const { token, user } = useAuth();
   const { currentAppState } = useLifecycle();
   const {
@@ -73,7 +60,6 @@ export default function HomeScreen() {
     isInsideGeofence,
     distanceMeters,
   } = useLocationTracking();
->>>>>>> 87d693980c60e8dee832e73a73c8c07fdcd37f79
   const [modalVisible, setModalVisible] = useState(false);
 
   // Real API Request Handler dengan try-catch-finally, timeout, dan offline handling otomatis
@@ -172,7 +158,6 @@ export default function HomeScreen() {
           />
         }
       >
-<<<<<<< HEAD
         {/* Centralized ApiStateView Handling 5 UI States Secara Otomatis */}
         <ApiStateView
           uiState={uiState}
@@ -185,42 +170,38 @@ export default function HomeScreen() {
           onEmptyAction={refetch}
           emptyActionLabel="Segarkan Beranda"
         >
+          {/* Global State Greeting Banner (Synced with Profile & Settings) */}
+          <View
+            style={[
+              styles.greetingCard,
+              { backgroundColor: themeColors.surface, borderColor: themeColors.surfaceBorder },
+            ]}
+          >
+            <View style={[styles.greetingAvatar, { backgroundColor: user?.avatarColor || COLORS.primary }]}>
+              <Text style={styles.greetingAvatarText}>{(user?.name || 'R')[0]}</Text>
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={[styles.greetingTitle, { color: themeColors.text }]}>
+                Halo, {user?.name || 'Penghuni Kos'}!
+              </Text>
+              <Text style={[styles.greetingSub, { color: themeColors.textSecondary }]}>
+                {user?.role || 'Penghuni'} • {user?.roomNumber || 'Kamar'} • {user?.kosName || 'RuangKos'}
+              </Text>
+            </View>
+            <View style={styles.themePill}>
+              <Ionicons
+                name={themeMode === 'dark' ? 'moon' : 'sunny'}
+                size={12}
+                color={COLORS.primary}
+              />
+              <Text style={styles.themePillText}>
+                {themeMode === 'dark' ? 'Gelap' : 'Terang'}
+              </Text>
+            </View>
+          </View>
+
           {/* Progress & Overview Card */}
           <CleanlinessProgressCard onAddTask={() => setModalVisible(true)} />
-=======
-        {/* Global State Greeting Banner (Synced with Profile & Settings) */}
-        <View
-          style={[
-            styles.greetingCard,
-            { backgroundColor: themeColors.surface, borderColor: themeColors.surfaceBorder },
-          ]}
-        >
-          <View style={[styles.greetingAvatar, { backgroundColor: user?.avatarColor || COLORS.primary }]}>
-            <Text style={styles.greetingAvatarText}>{(user?.name || 'R')[0]}</Text>
-          </View>
-          <View style={{ flex: 1 }}>
-            <Text style={[styles.greetingTitle, { color: themeColors.text }]}>
-              Halo, {user?.name || 'Penghuni Kos'}!
-            </Text>
-            <Text style={[styles.greetingSub, { color: themeColors.textSecondary }]}>
-              {user?.role || 'Penghuni'} • {user?.roomNumber || 'Kamar'} • {user?.kosName || 'RuangKos'}
-            </Text>
-          </View>
-          <View style={styles.themePill}>
-            <Ionicons
-              name={themeMode === 'dark' ? 'moon' : 'sunny'}
-              size={12}
-              color={COLORS.primary}
-            />
-            <Text style={styles.themePillText}>
-              {themeMode === 'dark' ? 'Gelap' : 'Terang'}
-            </Text>
-          </View>
-        </View>
-
-        {/* Progress & Overview Card */}
-        <CleanlinessProgressCard onAddTask={() => setModalVisible(true)} />
->>>>>>> 87d693980c60e8dee832e73a73c8c07fdcd37f79
 
           {/* JWT Authorization Status Indicator */}
           {dashboardData && (
@@ -258,14 +239,14 @@ export default function HomeScreen() {
             </Pressable>
 
             <Pressable 
-              onPress={() => triggerNotification('🔔 Waktunya Kebersihan!', 'Pengingat otomatis piket kos telah diaktifkan.')}
+              onPress={() => router.push('/notifications' as any)}
               style={({ pressed }) => [styles.actionCard, pressed && styles.pressed]}
             >
               <View style={[styles.actionIcon, { backgroundColor: '#FEF3C7' }]}>
-                <Ionicons name="alarm" size={20} color={COLORS.warning} />
+                <Ionicons name="notifications" size={20} color={COLORS.warning} />
               </View>
-              <Text style={styles.actionTitle}>Pengingat</Text>
-              <Text style={styles.actionSub}>Tes Notifikasi</Text>
+              <Text style={styles.actionTitle}>Push Demo</Text>
+              <Text style={styles.actionSub}>Notifikasi</Text>
             </Pressable>
 
             <Pressable 
@@ -280,7 +261,102 @@ export default function HomeScreen() {
             </Pressable>
           </View>
 
-<<<<<<< HEAD
+          {/* Push Notification Integration Status Card */}
+          <Pressable
+            onPress={() => router.push('/notifications' as any)}
+            style={({ pressed }) => [styles.pushCard, pressed && styles.pressed]}
+          >
+            <View style={styles.pushCardIcon}>
+              <Ionicons name="notifications" size={20} color="#FFFFFF" />
+            </View>
+            <View style={{ flex: 1 }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                <Text style={styles.pushCardTitle}>Push Notification Integration</Text>
+                {unreadCount > 0 && (
+                  <View style={styles.pushUnreadPill}>
+                    <Text style={styles.pushUnreadPillText}>{unreadCount} Baru</Text>
+                  </View>
+                )}
+              </View>
+              <Text style={styles.pushCardSub} numberOfLines={1}>
+                {registeredDevice
+                  ? `Perangkat Terdaftar • ${expoPushToken?.substring(0, 24)}...`
+                  : permissionStatus === 'granted'
+                    ? 'Izin Aktif • Ketuk untuk registrasi & demo 7 langkah'
+                    : 'Ketuk untuk aktifkan izin, token & uji notifikasi'}
+              </Text>
+            </View>
+            <Ionicons name="chevron-forward" size={18} color={COLORS.primary} />
+          </Pressable>
+
+          {/* Location-Based & Geofencing Status Card */}
+          <Pressable
+            onPress={() => router.push('/location' as any)}
+            style={({ pressed }) => [styles.locationCard, pressed && styles.pressed]}
+          >
+            <View style={styles.locationCardIcon}>
+              <Ionicons name="location" size={20} color="#FFFFFF" />
+            </View>
+            <View style={{ flex: 1 }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                <Text style={styles.pushCardTitle}>Lokasi GPS & Geofencing</Text>
+                <View
+                  style={[
+                    styles.geoMiniPill,
+                    { backgroundColor: isInsideGeofence ? '#DCFCE7' : '#FEF3C7' },
+                  ]}
+                >
+                  <Text
+                    style={[
+                      styles.geoMiniPillText,
+                      { color: isInsideGeofence ? '#15803D' : '#92400E' },
+                    ]}
+                  >
+                    {isInsideGeofence ? 'Dalam Area' : `${distanceMeters}m`}
+                  </Text>
+                </View>
+              </View>
+              <Text style={styles.pushCardSub} numberOfLines={1}>
+                {activeZone.label} • Lat {currentLocation.latitude.toFixed(4)}, Lng{' '}
+                {currentLocation.longitude.toFixed(4)}
+              </Text>
+            </View>
+            <Ionicons name="chevron-forward" size={18} color={COLORS.secondary} />
+          </Pressable>
+
+          {/* State Management & App Lifecycle Card (Sprint 10) */}
+          <Pressable
+            onPress={() => router.push('/lifecycle' as any)}
+            style={({ pressed }) => [
+              styles.lifecycleCard,
+              { backgroundColor: themeColors.surface, borderColor: '#C4B5FD' },
+              pressed && styles.pressed,
+            ]}
+          >
+            <View style={styles.lifecycleCardIcon}>
+              <Ionicons name="pulse" size={20} color="#FFFFFF" />
+            </View>
+            <View style={{ flex: 1 }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                <Text style={[styles.pushCardTitle, { color: themeColors.text }]}>
+                  State Management & App Lifecycle
+                </Text>
+                <View style={styles.lifecyclePill}>
+                  <Text style={styles.lifecyclePillText}>
+                    {currentAppState.toUpperCase()}
+                  </Text>
+                </View>
+              </View>
+              <Text style={[styles.pushCardSub, { color: themeColors.textSecondary }]} numberOfLines={1}>
+                Global State • AsyncStorage Persistence • AppState Listener
+              </Text>
+            </View>
+            <Ionicons name="chevron-forward" size={18} color={COLORS.primary} />
+          </Pressable>
+
+          {/* Real-time Accelerometer & Motion Detection Card */}
+          <SensorMonitorCard />
+
           {/* Today's Duty Hero Section */}
           <View style={styles.sectionHeader}>
             <View style={{ flexDirection: 'row', alignItems: 'center' }}>
@@ -288,145 +364,6 @@ export default function HomeScreen() {
               <Text style={styles.sectionTitle}>Piket Hari Ini ({today})</Text>
             </View>
             <Text style={styles.sectionBadge}>{todayTasks.length} Tugas</Text>
-=======
-        {/* Push Notification Integration Status Card */}
-        <Pressable
-          onPress={() => router.push('/notifications' as any)}
-          style={({ pressed }) => [styles.pushCard, pressed && styles.pressed]}
-        >
-          <View style={styles.pushCardIcon}>
-            <Ionicons name="notifications" size={20} color="#FFFFFF" />
-          </View>
-          <View style={{ flex: 1 }}>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-              <Text style={styles.pushCardTitle}>Push Notification Integration</Text>
-              {unreadCount > 0 && (
-                <View style={styles.pushUnreadPill}>
-                  <Text style={styles.pushUnreadPillText}>{unreadCount} Baru</Text>
-                </View>
-              )}
-            </View>
-            <Text style={styles.pushCardSub} numberOfLines={1}>
-              {registeredDevice
-                ? `Perangkat Terdaftar • ${expoPushToken?.substring(0, 24)}...`
-                : permissionStatus === 'granted'
-                  ? 'Izin Aktif • Ketuk untuk registrasi & demo 7 langkah'
-                  : 'Ketuk untuk aktifkan izin, token & uji notifikasi'}
-            </Text>
-          </View>
-          <Ionicons name="chevron-forward" size={18} color={COLORS.primary} />
-        </Pressable>
-
-        {/* Location-Based & Geofencing Status Card */}
-        <Pressable
-          onPress={() => router.push('/location' as any)}
-          style={({ pressed }) => [styles.locationCard, pressed && styles.pressed]}
-        >
-          <View style={styles.locationCardIcon}>
-            <Ionicons name="location" size={20} color="#FFFFFF" />
-          </View>
-          <View style={{ flex: 1 }}>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-              <Text style={styles.pushCardTitle}>Lokasi GPS & Geofencing</Text>
-              <View
-                style={[
-                  styles.geoMiniPill,
-                  { backgroundColor: isInsideGeofence ? '#DCFCE7' : '#FEF3C7' },
-                ]}
-              >
-                <Text
-                  style={[
-                    styles.geoMiniPillText,
-                    { color: isInsideGeofence ? '#15803D' : '#92400E' },
-                  ]}
-                >
-                  {isInsideGeofence ? 'Dalam Area' : `${distanceMeters}m`}
-                </Text>
-              </View>
-            </View>
-            <Text style={styles.pushCardSub} numberOfLines={1}>
-              {activeZone.label} • Lat {currentLocation.latitude.toFixed(4)}, Lng{' '}
-              {currentLocation.longitude.toFixed(4)}
-            </Text>
-          </View>
-          <Ionicons name="chevron-forward" size={18} color={COLORS.secondary} />
-        </Pressable>
-
-        {/* State Management & App Lifecycle Card (Sprint 10) */}
-        <Pressable
-          onPress={() => router.push('/lifecycle' as any)}
-          style={({ pressed }) => [
-            styles.lifecycleCard,
-            { backgroundColor: themeColors.surface, borderColor: '#C4B5FD' },
-            pressed && styles.pressed,
-          ]}
-        >
-          <View style={styles.lifecycleCardIcon}>
-            <Ionicons name="pulse" size={20} color="#FFFFFF" />
-          </View>
-          <View style={{ flex: 1 }}>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-              <Text style={[styles.pushCardTitle, { color: themeColors.text }]}>
-                State Management & App Lifecycle
-              </Text>
-              <View style={styles.lifecyclePill}>
-                <Text style={styles.lifecyclePillText}>
-                  {currentAppState.toUpperCase()}
-                </Text>
-              </View>
-            </View>
-            <Text style={[styles.pushCardSub, { color: themeColors.textSecondary }]} numberOfLines={1}>
-              Global State • AsyncStorage Persistence • AppState Listener
-            </Text>
-          </View>
-          <Ionicons name="chevron-forward" size={18} color={COLORS.primary} />
-        </Pressable>
-
-        {/* Real-time Accelerometer & Motion Detection Card */}
-        <SensorMonitorCard />
-
-        {/* Quick Action Bar */}
-        <View style={styles.quickBar}>
-          <Pressable
-            onPress={() => setModalVisible(true)}
-            style={({ pressed }) => [styles.actionCard, pressed && styles.pressed]}
-          >
-            <View style={[styles.actionIcon, { backgroundColor: '#EEF2FF' }]}>
-              <Ionicons name="add" size={20} color={COLORS.primary} />
-            </View>
-            <Text style={styles.actionTitle}>Tambah</Text>
-            <Text style={styles.actionSub}>Tugas Piket</Text>
-          </Pressable>
-
-          <Pressable
-            onPress={rotateWeeklySchedule}
-            style={({ pressed }) => [styles.actionCard, pressed && styles.pressed]}
-          >
-            <View style={[styles.actionIcon, { backgroundColor: '#ECFDF5' }]}>
-              <Ionicons name="shuffle" size={20} color={COLORS.secondary} />
-            </View>
-            <Text style={styles.actionTitle}>Acak Jadwal</Text>
-            <Text style={styles.actionSub}>Rotasi Mingguan</Text>
-          </Pressable>
-
-          <Pressable
-            onPress={() => router.push('/notifications' as any)}
-            style={({ pressed }) => [styles.actionCard, pressed && styles.pressed]}
-          >
-            <View style={[styles.actionIcon, { backgroundColor: '#FEF3C7' }]}>
-              <Ionicons name="notifications" size={20} color={COLORS.warning} />
-            </View>
-            <Text style={styles.actionTitle}>Push Demo</Text>
-            <Text style={styles.actionSub}>Notifikasi</Text>
-          </Pressable>
-        </View>
-
-        {/* Today's Duty Hero Section */}
-        <View style={styles.sectionHeader}>
-          <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-            <Ionicons name="sparkles" size={18} color={COLORS.primary} style={{ marginRight: 6 }} />
-            <Text style={styles.sectionTitle}>Piket Hari Ini ({today})</Text>
->>>>>>> 87d693980c60e8dee832e73a73c8c07fdcd37f79
           </View>
 
           {/* Duty Roommates Badge Banner */}

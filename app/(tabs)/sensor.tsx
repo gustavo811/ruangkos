@@ -542,7 +542,7 @@ export default function SensorScreen() {
             <View style={styles.emptyLogs}>
               <Ionicons name="pulse-outline" size={32} color={COLORS.textMuted} />
               <Text style={styles.emptyLogsText}>Belum ada gerakan goyangan tercatat.</Text>
-              <Text style={styles.emptyLogsSub}>Goyang perangkat atau klik "Simulasi Goyangan Kuat" untuk mulai mencatat.</Text>
+              <Text style={styles.emptyLogsSub}>Goyang perangkat atau klik &quot;Simulasi Goyangan Kuat&quot; untuk mulai mencatat.</Text>
             </View>
           ) : (
             motionLogs.map((log) => (

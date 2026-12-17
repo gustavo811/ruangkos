@@ -64,7 +64,7 @@ export default function TabLayout() {
             <Ionicons
               name={focused ? 'hardware-chip' : 'hardware-chip-outline'}
               size={22}
-              color={color}
+              color={typeof color === 'string' ? color : undefined}
             />
           ),
         }}

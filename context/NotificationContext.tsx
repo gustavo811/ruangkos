@@ -44,6 +44,15 @@ export interface LastDispatchInfo {
   sentAt: string;
 }
 
+export interface LastNavigationAudit {
+  notificationId: string;
+  title: string;
+  category: NotificationCategory;
+  resolvedRoute: string;
+  authCondition: 'authenticated' | 'guest_redirected';
+  handledAt: string;
+}
+
 interface NotificationContextType {
   appInitialized: boolean;
   permissionStatus: NotificationPermissionState;
@@ -52,6 +61,7 @@ interface NotificationContextType {
   tokenType: 'expo' | 'preview' | null;
   tokenNote: string | null;
   lastDispatch: LastDispatchInfo | null;
+  lastNavigationAudit: LastNavigationAudit | null;
   notifications: PushNotificationRecord[];
   unreadCount: number;
   hasReceivedNotification: boolean;
@@ -119,6 +129,7 @@ export const NotificationProvider: React.FC<{ children: React.ReactNode }> = ({ 
   const [tokenType, setTokenType] = useState<'expo' | 'preview' | null>(null);
   const [tokenNote, setTokenNote] = useState<string | null>(null);
   const [lastDispatch, setLastDispatch] = useState<LastDispatchInfo | null>(null);
+  const [lastNavigationAudit, setLastNavigationAudit] = useState<LastNavigationAudit | null>(null);
   const [notifications, setNotifications] = useState<PushNotificationRecord[]>(SEED_ANNOUNCEMENTS);
   const [hasReceivedNotification, setHasReceivedNotification] = useState(false);
   const [hasOpenedNotification, setHasOpenedNotification] = useState(false);
@@ -179,7 +190,44 @@ export const NotificationProvider: React.FC<{ children: React.ReactNode }> = ({ 
     };
   }, []);
 
-  // Helper to mark notification opened and navigate (Step 7)
+  // Helper to resolve destination & handle app status conditions (Task 03)
+  const resolveNotificationDestination = useCallback(
+    (record: PushNotificationRecord): { route: string; authCondition: 'authenticated' | 'guest_redirected' } => {
+      let desiredRoute = record.targetRoute;
+
+      if (!desiredRoute) {
+        switch (record.category) {
+          case 'jadwal_piket':
+          case 'rotasi':
+            desiredRoute = '/(tabs)/schedule';
+            break;
+          case 'kebersihan':
+            desiredRoute = '/(tabs)/checklist';
+            break;
+          case 'pengumuman':
+          default:
+            desiredRoute = `/announcement/${record.id}`;
+            break;
+        }
+      }
+
+      const requiresAuth = desiredRoute.startsWith('/(tabs)') || desiredRoute === '/location';
+      if (requiresAuth && !user) {
+        return {
+          route: '/(auth)/login',
+          authCondition: 'guest_redirected',
+        };
+      }
+
+      return {
+        route: desiredRoute,
+        authCondition: 'authenticated',
+      };
+    },
+    [user]
+  );
+
+  // Helper to mark notification opened and navigate (Step 7 / Task 03)
   const navigateFromNotificationRecord = useCallback(
     (record: PushNotificationRecord) => {
       const nowIso = new Date().toISOString();
@@ -190,10 +238,19 @@ export const NotificationProvider: React.FC<{ children: React.ReactNode }> = ({ 
       setHasOpenedNotification(true);
       setLastOpenedId(record.id);
 
-      const destination = record.targetRoute || `/announcement/${record.id}`;
-      router.push(destination as any);
+      const { route, authCondition } = resolveNotificationDestination(record);
+      setLastNavigationAudit({
+        notificationId: record.id,
+        title: record.title,
+        category: record.category,
+        resolvedRoute: route,
+        authCondition,
+        handledAt: nowIso,
+      });
+
+      router.push(route as any);
     },
-    [persistNotifications, router]
+    [persistNotifications, resolveNotificationDestination, router]
   );
 
   // Step 6 & Step 7: Native Notification Listeners
@@ -603,6 +660,7 @@ export const NotificationProvider: React.FC<{ children: React.ReactNode }> = ({ 
     setTokenType(null);
     setTokenNote(null);
     setLastDispatch(null);
+    setLastNavigationAudit(null);
     setHasReceivedNotification(false);
     setHasOpenedNotification(false);
     setLastOpenedId(null);
@@ -625,6 +683,7 @@ export const NotificationProvider: React.FC<{ children: React.ReactNode }> = ({ 
         tokenType,
         tokenNote,
         lastDispatch,
+        lastNavigationAudit,
         notifications,
         unreadCount,
         hasReceivedNotification,

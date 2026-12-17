@@ -27,6 +27,19 @@ interface PresetTemplate {
   targetRoute?: string;
 }
 
+interface TargetOption {
+  key: string;
+  label: string;
+  route: string; // '' means dynamic /announcement/[id]
+}
+
+const TARGET_OPTIONS: TargetOption[] = [
+  { key: 'announcement', label: '📢 Detail Pengumuman', route: '' },
+  { key: 'checklist', label: '🧹 Checklist Piket', route: '/(tabs)/checklist' },
+  { key: 'schedule', label: '📅 Jadwal Piket', route: '/(tabs)/schedule' },
+  { key: 'roommates', label: '👥 Penghuni Kos', route: '/(tabs)/roommates' },
+];
+
 const PRESETS: PresetTemplate[] = [
   {
     key: 'pengumuman',
@@ -34,13 +47,15 @@ const PRESETS: PresetTemplate[] = [
     category: 'pengumuman',
     title: 'Pengumuman Baru Kos',
     body: 'Jadwal kebersihan & piket kos minggu ini telah diperbarui. Silakan cek detail pembagian tugas.',
+    targetRoute: '',
   },
   {
     key: 'piket',
     label: '🧹 Pengingat Piket',
     category: 'jadwal_piket',
     title: 'Pengingat Piket Hari Ini!',
-    body: 'Waktunya membersihkan area kos sesuai jadwal piket hari ini. Ketuk untuk lihat detail pengumuman.',
+    body: 'Waktunya membersihkan area kos sesuai jadwal piket hari ini. Ketuk untuk membuka halaman Checklist Piket.',
+    targetRoute: '/(tabs)/checklist',
   },
   {
     key: 'rotasi',
@@ -48,6 +63,7 @@ const PRESETS: PresetTemplate[] = [
     category: 'rotasi',
     title: 'Rotasi Piket Mingguan Aktif',
     body: 'Giliran tugas kebersihan antar penghuni telah dirotasi secara adil oleh Ketua Kos.',
+    targetRoute: '/(tabs)/schedule',
   },
 ];
 
@@ -62,6 +78,7 @@ export default function NotificationsScreen() {
     tokenType,
     tokenNote,
     lastDispatch,
+    lastNavigationAudit,
     notifications,
     unreadCount,
     hasReceivedNotification,
@@ -82,6 +99,7 @@ export default function NotificationsScreen() {
   const [title, setTitle] = useState(PRESETS[0].title);
   const [body, setBody] = useState(PRESETS[0].body);
   const [category, setCategory] = useState<NotificationCategory>('pengumuman');
+  const [targetRoute, setTargetRoute] = useState<string>('');
   const [delaySeconds, setDelaySeconds] = useState<number>(0);
 
   const steps = [
@@ -102,6 +120,7 @@ export default function NotificationsScreen() {
     setTitle(preset.title);
     setBody(preset.body);
     setCategory(preset.category);
+    setTargetRoute(preset.targetRoute ?? '');
   };
 
   const handleCopyOrShareToken = async () => {
@@ -132,6 +151,7 @@ export default function NotificationsScreen() {
       subtitle: 'RuangKos Push Demo',
       body: body.trim(),
       category,
+      targetRoute: targetRoute || undefined,
       delaySeconds,
     });
   };
@@ -499,6 +519,24 @@ export default function NotificationsScreen() {
             numberOfLines={3}
           />
 
+          <Text style={styles.inputLabel}>Tujuan Halaman Saat Notifikasi Ditekan (Task 03)</Text>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.presetScroll}>
+            {TARGET_OPTIONS.map((opt) => {
+              const active = targetRoute === opt.route;
+              return (
+                <Pressable
+                  key={opt.key}
+                  onPress={() => setTargetRoute(opt.route)}
+                  style={[styles.presetChip, active && styles.presetChipActive]}
+                >
+                  <Text style={[styles.presetChipText, active && styles.presetChipTextActive]}>
+                    {opt.label}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </ScrollView>
+
           {/* Delay selector */}
           <View style={styles.delayRow}>
             <Text style={styles.delayLabel}>Waktu Pengiriman:</Text>
@@ -568,6 +606,23 @@ export default function NotificationsScreen() {
               </Pressable>
             )}
           </View>
+
+          {lastNavigationAudit && (
+            <View style={styles.dispatchResultBox}>
+              <Ionicons name="navigate-circle" size={18} color={COLORS.primary} />
+              <View style={{ flex: 1, marginLeft: 8 }}>
+                <Text style={[styles.dispatchResultTitle, { color: COLORS.primaryDark }]}>
+                  Task 03 Navigation Handled → {lastNavigationAudit.resolvedRoute}
+                </Text>
+                <Text style={[styles.dispatchResultSub, { color: COLORS.textSecondary }]}>
+                  Kategori: {lastNavigationAudit.category} • Kondisi:{' '}
+                  {lastNavigationAudit.authCondition === 'authenticated'
+                    ? 'Penghuni Login (Akses Langsung)'
+                    : 'Belum Login (Redirect ke Login)'}
+                </Text>
+              </View>
+            </View>
+          )}
 
           {notifications.length === 0 ? (
             <View style={styles.emptyInbox}>

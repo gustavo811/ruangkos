@@ -53,21 +53,6 @@ export const Header: React.FC = () => {
       </View>
 
       <View style={styles.rightRow}>
-<<<<<<< HEAD
-        {/* Tombol Uji Sensor Accelerometer (Week 7) */}
-        <Pressable 
-          onPress={() => setSensorModalVisible(true)} 
-          style={({ pressed }) => [styles.sensorBtn, pressed && styles.pressed]}
-        >
-          <Ionicons name="hardware-chip-outline" size={19} color={COLORS.primary} />
-          <View style={styles.weekBadge}>
-            <Text style={styles.weekBadgeText}>W7</Text>
-          </View>
-        </Pressable>
-
-        <Pressable 
-          onPress={handleTestNotification} 
-=======
         {/* Sensor API Quick Shortcut & Live Shake Status */}
         <Pressable
           onPress={() => router.push('/(tabs)/sensor' as any)}
@@ -92,7 +77,6 @@ export const Header: React.FC = () => {
 
         <Pressable
           onPress={() => router.push('/location' as any)}
->>>>>>> 87d693980c60e8dee832e73a73c8c07fdcd37f79
           style={({ pressed }) => [styles.iconBtn, pressed && styles.pressed]}
         >
           <Ionicons name="location-outline" size={19} color={COLORS.secondary} />

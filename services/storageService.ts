@@ -31,8 +31,10 @@ export const STORAGE_KEYS = {
   LOCAL_PUSH_HISTORY: '@ruangkos_push_history_v1',
 };
 
-// Check if SecureStore is natively supported on current platform
+// Check if running on web with browser localStorage available
 const isWeb = Platform.OS === 'web';
+const hasBrowserLocalStorage =
+  isWeb && typeof window !== 'undefined' && typeof window.localStorage !== 'undefined';
 
 /**
  * SECURE STORAGE ADAPTER
@@ -45,8 +47,9 @@ export const SecureStorage = {
   async setItem(key: string, value: string): Promise<void> {
     try {
       if (isWeb) {
-        // Fallback for web development environment
-        localStorage.setItem(`__secure_${key}`, btoa(value));
+        if (hasBrowserLocalStorage) {
+          window.localStorage.setItem(`__secure_${key}`, btoa(value));
+        }
       } else {
         await SecureStore.setItemAsync(key, value, {
           keychainAccessible: SecureStore.AFTER_FIRST_UNLOCK,
@@ -63,7 +66,8 @@ export const SecureStorage = {
   async getItem(key: string): Promise<string | null> {
     try {
       if (isWeb) {
-        const val = localStorage.getItem(`__secure_${key}`);
+        if (!hasBrowserLocalStorage) return null;
+        const val = window.localStorage.getItem(`__secure_${key}`);
         return val ? atob(val) : null;
       } else {
         return await SecureStore.getItemAsync(key);
@@ -80,7 +84,9 @@ export const SecureStorage = {
   async deleteItem(key: string): Promise<void> {
     try {
       if (isWeb) {
-        localStorage.removeItem(`__secure_${key}`);
+        if (hasBrowserLocalStorage) {
+          window.localStorage.removeItem(`__secure_${key}`);
+        }
       } else {
         await SecureStore.deleteItemAsync(key);
       }

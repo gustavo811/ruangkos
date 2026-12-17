@@ -1,6 +1,13 @@
-<<<<<<< HEAD
-import * as Location from 'expo-location';
 import { Platform } from 'react-native';
+import * as Location from 'expo-location';
+import { LocationAccuracy } from 'expo-location';
+import {
+  GeoCoordinate,
+  GeocodedAddress,
+  GeofenceZone,
+  LocationPermissionState,
+  PowerMode,
+} from '../types';
 
 export interface GpsCoordinates {
   latitude: number;
@@ -229,18 +236,7 @@ export async function reverseGeocodeCoordinates(
 
 /**
  * Menghitung jarak antara dua koordinat GPS dalam satuan meter (Rumus Haversine)
-=======
-import { Platform } from 'react-native';
-import * as Location from 'expo-location';
-import { LocationAccuracy } from 'expo-location';
-import {
-  GeoCoordinate,
-  GeocodedAddress,
-  GeofenceZone,
-  LocationPermissionState,
-  PowerMode,
-} from '../types';
-
+ */
 export interface PowerProfileConfig {
   mode: PowerMode;
   label: string;
@@ -315,7 +311,6 @@ export const PRESET_GEOFENCE_ZONES: GeofenceZone[] = [
 
 /**
  * Haversine formula: compute distance in meters between two WGS84 coordinates.
->>>>>>> 87d693980c60e8dee832e73a73c8c07fdcd37f79
  */
 export function calculateDistanceMeters(
   lat1: number,
@@ -323,7 +318,6 @@ export function calculateDistanceMeters(
   lat2: number,
   lon2: number
 ): number {
-<<<<<<< HEAD
   const R = 6371000; // Radius bumi dalam meter
   const toRad = (deg: number) => (deg * Math.PI) / 180;
 
@@ -334,24 +328,11 @@ export function calculateDistanceMeters(
     Math.sin(dLat / 2) * Math.sin(dLat / 2) +
     Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLon / 2) * Math.sin(dLon / 2);
 
-=======
-  const R = 6371000; // Earth radius in meters
-  const toRad = (deg: number) => (deg * Math.PI) / 180;
-  const dLat = toRad(lat2 - lat1);
-  const dLon = toRad(lon2 - lon1);
-  const a =
-    Math.sin(dLat / 2) * Math.sin(dLat / 2) +
-    Math.cos(toRad(lat1)) *
-      Math.cos(toRad(lat2)) *
-      Math.sin(dLon / 2) *
-      Math.sin(dLon / 2);
->>>>>>> 87d693980c60e8dee832e73a73c8c07fdcd37f79
   const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
   return Math.round(R * c);
 }
 
 /**
-<<<<<<< HEAD
  * Mengevaluasi status geofence terhadap posisi pengguna saat ini (Task 03B)
  */
 export function evaluateGeofence(
@@ -365,7 +346,8 @@ export function evaluateGeofence(
     distanceMeters,
   };
 }
-=======
+
+/**
  * Step 1: Check foreground GPS permission & hardware service state.
  */
 export async function checkGpsStatus(): Promise<{
@@ -571,5 +553,3 @@ export async function reverseGeocodePosition(
     source: 'cached_fallback',
   };
 }
-
->>>>>>> 87d693980c60e8dee832e73a73c8c07fdcd37f79

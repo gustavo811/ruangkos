@@ -130,7 +130,6 @@ export interface ApiResponse<T = any> {
   statusCode: number;
 }
 
-<<<<<<< HEAD
 export type ApiUiState = 'loading' | 'success' | 'error' | 'empty' | 'offline';
 
 export interface ApiErrorDetail {
@@ -139,7 +138,8 @@ export interface ApiErrorDetail {
   isTimeout?: boolean;
   isOffline?: boolean;
   technicalDetails?: string;
-=======
+}
+
 export type NotificationPermissionState = 'undetermined' | 'granted' | 'denied';
 
 export type NotificationCategory =
@@ -240,5 +240,4 @@ export interface LifecycleLogItem {
   timestamp: string;
   note: string;
   source: 'os_event' | 'simulation' | 'system';
->>>>>>> 87d693980c60e8dee832e73a73c8c07fdcd37f79
 }

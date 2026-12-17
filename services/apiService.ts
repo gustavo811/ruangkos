@@ -4,22 +4,15 @@ import {
   AuthUser, 
   LoginCredentials, 
   RegisterCredentials, 
-<<<<<<< HEAD
   Task,
   Roommate,
-  HistoryItem
+  HistoryItem,
+  RegisteredDevice,
 } from '../types';
 import { generateUserJwt, verifyJwt, createBearerAuthHeader, decodeJwt } from './jwtService';
 import { LocalStorage, SecureStorage, STORAGE_KEYS } from './storageService';
 import { INITIAL_ROOMMATES, INITIAL_TASKS, INITIAL_HISTORY } from '../constants/initialData';
-=======
-  RegisteredDevice,
-  Task 
-} from '../types';
-import { generateUserJwt, verifyJwt, createBearerAuthHeader, decodeJwt } from './jwtService';
-import { LocalStorage, SecureStorage, STORAGE_KEYS } from './storageService';
 import { sendViaExpoPushApi } from './notificationService';
->>>>>>> 87d693980c60e8dee832e73a73c8c07fdcd37f79
 
 /**
  * RuangKos Centralized API Service

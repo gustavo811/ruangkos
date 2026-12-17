@@ -8,14 +8,11 @@ import { Header } from '../../components/Header';
 import { ApiStateView } from '../../components/ui/ApiStateView';
 import { useApp } from '../../context/AppContext';
 import { useAuth } from '../../context/AuthContext';
-<<<<<<< HEAD
 import { useApiState } from '../../hooks/useApiState';
 import { ApiService } from '../../services/apiService';
 import { HttpError, OfflineError, TimeoutError } from '../../services/reliableApiClient';
-=======
 import { useLifecycle } from '../../context/LifecycleContext';
 import { useNotifications } from '../../context/NotificationContext';
->>>>>>> 87d693980c60e8dee832e73a73c8c07fdcd37f79
 import { COLORS, RADIUS, SHADOWS, SPACING } from '../../constants/theme';
 import { HistoryItem } from '../../types';
 
@@ -27,10 +24,18 @@ interface HistoryResponseData {
 export default function HistoryScreen() {
   const router = useRouter();
   const { 
-<<<<<<< HEAD
-    history: contextHistory, settings, updateSettings, resetToDefaultData, cleanlinessScore: contextScore 
+    history: contextHistory,
+    settings,
+    updateSettings,
+    resetToDefaultData,
+    cleanlinessScore: contextScore,
+    themeMode,
+    themeColors,
+    toggleThemeMode,
   } = useApp();
-  const { token } = useAuth();
+  const { token, user } = useAuth();
+  const { currentAppState } = useLifecycle();
+  const { permissionStatus, registeredDevice } = useNotifications();
 
   // Real API Request Handler dengan try-catch-finally, timeout, dan offline handling otomatis
   const fetchHistoryApi = useCallback(async (): Promise<HistoryResponseData> => {
@@ -93,14 +98,6 @@ export default function HistoryScreen() {
 
   const displayHistory = historyData?.history || contextHistory;
   const displayScore = historyData?.cleanlinessScore ?? contextScore;
-=======
-    history, settings, updateSettings, resetToDefaultData, cleanlinessScore,
-    themeMode, themeColors, toggleThemeMode,
-  } = useApp();
-  const { user } = useAuth();
-  const { currentAppState } = useLifecycle();
-  const { permissionStatus, registeredDevice } = useNotifications();
->>>>>>> 87d693980c60e8dee832e73a73c8c07fdcd37f79
 
   const handleResetData = () => {
     Alert.alert(
@@ -160,32 +157,6 @@ export default function HistoryScreen() {
           </Text>
         </View>
 
-<<<<<<< HEAD
-        {/* Centralized ApiStateView Handling 5 UI States Secara Otomatis */}
-        <ApiStateView
-          uiState={uiState}
-          error={apiError}
-          isOffline={isOffline}
-          onRetry={retry}
-          loadingMessage="Memuat riwayat kebersihan... Mohon tunggu sebentar"
-          emptyTitle="Belum Ada Riwayat Selesai"
-          emptyMessage="Tugas yang ditandai selesai akan otomatis tercatat di server RuangKos."
-          emptyIcon="journal-outline"
-          onEmptyAction={refetch}
-          emptyActionLabel="Segarkan Riwayat"
-        >
-          {/* Stats Summary Widget */}
-          <View style={styles.statsRow}>
-            <View style={styles.statBox}>
-              <Text style={styles.statVal}>{displayHistory.length}</Text>
-              <Text style={styles.statLbl}>Aktivitas Selesai</Text>
-            </View>
-
-            <View style={styles.statBox}>
-              <Text style={[styles.statVal, { color: COLORS.secondary }]}>{displayScore}%</Text>
-              <Text style={styles.statLbl}>Indeks Kebersihan</Text>
-            </View>
-=======
         {/* Global State Profile Summary in Settings */}
         {user && (
           <View
@@ -214,12 +185,30 @@ export default function HistoryScreen() {
           </View>
         )}
 
-        {/* Stats Summary Widget */}
-        <View style={styles.statsRow}>
-          <View style={styles.statBox}>
-            <Text style={styles.statVal}>{history.length}</Text>
-            <Text style={styles.statLbl}>Aktivitas Selesai</Text>
->>>>>>> 87d693980c60e8dee832e73a73c8c07fdcd37f79
+        {/* Centralized ApiStateView Handling 5 UI States Secara Otomatis */}
+        <ApiStateView
+          uiState={uiState}
+          error={apiError}
+          isOffline={isOffline}
+          onRetry={retry}
+          loadingMessage="Memuat riwayat kebersihan... Mohon tunggu sebentar"
+          emptyTitle="Belum Ada Riwayat Selesai"
+          emptyMessage="Tugas yang ditandai selesai akan otomatis tercatat di server RuangKos."
+          emptyIcon="journal-outline"
+          onEmptyAction={refetch}
+          emptyActionLabel="Segarkan Riwayat"
+        >
+          {/* Stats Summary Widget */}
+          <View style={styles.statsRow}>
+            <View style={styles.statBox}>
+              <Text style={styles.statVal}>{displayHistory.length}</Text>
+              <Text style={styles.statLbl}>Aktivitas Selesai</Text>
+            </View>
+
+            <View style={styles.statBox}>
+              <Text style={[styles.statVal, { color: COLORS.secondary }]}>{displayScore}%</Text>
+              <Text style={styles.statLbl}>Indeks Kebersihan</Text>
+            </View>
           </View>
 
           {/* Activity Log Section */}
