@@ -1,4 +1,4 @@
-import React, { useState, useCallback } from 'react';
+import React, { useState, useCallback, useMemo } from 'react';
 import {
   StyleSheet,
   Text,
@@ -20,6 +20,7 @@ import { useAuth } from '../../context/AuthContext';
 import { useLifecycle } from '../../context/LifecycleContext';
 import { useLocationTracking } from '../../context/LocationContext';
 import { useNotifications } from '../../context/NotificationContext';
+import { usePerformance } from '../../context/PerformanceContext';
 import { useApiState } from '../../hooks/useApiState';
 import { ApiService } from '../../services/apiService';
 import { HttpError, OfflineError, TimeoutError } from '../../services/reliableApiClient';
@@ -60,6 +61,8 @@ export default function HomeScreen() {
     isInsideGeofence,
     distanceMeters,
   } = useLocationTracking();
+  const { metrics, recordRender } = usePerformance();
+  recordRender('HomeScreen');
   const [modalVisible, setModalVisible] = useState(false);
 
   // Real API Request Handler dengan try-catch-finally, timeout, dan offline handling otomatis
@@ -121,25 +124,32 @@ export default function HomeScreen() {
     checkIsEmpty: (data) => !data || !data.tasks || data.tasks.length === 0,
   });
 
-  // Get Current Day of Week in Indonesian
-  const getCurrentDayIndo = (): DayOfWeek => {
+  const today = useMemo<DayOfWeek>(() => {
     const dayNames: DayOfWeek[] = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
-    const now = new Date();
-    return dayNames[now.getDay()];
-  };
+    return dayNames[new Date().getDay()];
+  }, []);
 
-  const today = getCurrentDayIndo();
-
-  // Combine loaded tasks with context tasks if needed
-  const displayTasks = dashboardData?.tasks || contextTasks;
-  const displayRoommates = dashboardData?.roommates || contextRoommates;
+  // Combine loaded tasks with context tasks if needed (memoized)
+  const displayTasks = useMemo(
+    () => dashboardData?.tasks || contextTasks,
+    [contextTasks, dashboardData?.tasks]
+  );
+  const displayRoommates = useMemo(
+    () => dashboardData?.roommates || contextRoommates,
+    [contextRoommates, dashboardData?.roommates]
+  );
 
   // Tasks for today or 'Setiap Hari'
-  const todayTasks = displayTasks.filter(t => t.assignedDay === today || t.assignedDay === 'Setiap Hari');
+  const todayTasks = useMemo(
+    () => displayTasks.filter((t) => t.assignedDay === today || t.assignedDay === 'Setiap Hari'),
+    [displayTasks, today]
+  );
 
   // Who is on duty today?
-  const todayRoommateIds = Array.from(new Set(todayTasks.map(t => t.assignedRoommateId)));
-  const todayDutyRoommates = displayRoommates.filter(r => todayRoommateIds.includes(r.id));
+  const todayDutyRoommates = useMemo(() => {
+    const todayRoommateIds = new Set(todayTasks.map((t) => t.assignedRoommateId));
+    return displayRoommates.filter((r) => todayRoommateIds.has(r.id));
+  }, [displayRoommates, todayTasks]);
 
   return (
     <View style={[styles.container, { backgroundColor: themeColors.background }]}>
@@ -218,67 +228,89 @@ export default function HomeScreen() {
           <View style={styles.quickBar}>
             <Pressable 
               onPress={() => setModalVisible(true)}
-              style={({ pressed }) => [styles.actionCard, pressed && styles.pressed]}
+              style={({ pressed }) => [
+                styles.actionCard,
+                { backgroundColor: themeColors.surface, borderColor: themeColors.surfaceBorder },
+                pressed && styles.pressed,
+              ]}
             >
               <View style={[styles.actionIcon, { backgroundColor: '#EEF2FF' }]}>
                 <Ionicons name="add" size={20} color={COLORS.primary} />
               </View>
-              <Text style={styles.actionTitle}>Tambah</Text>
-              <Text style={styles.actionSub}>Tugas Piket</Text>
+              <Text style={[styles.actionTitle, { color: themeColors.text }]}>Tambah</Text>
+              <Text style={[styles.actionSub, { color: themeColors.textMuted }]}>Tugas Piket</Text>
             </Pressable>
 
             <Pressable 
               onPress={rotateWeeklySchedule}
-              style={({ pressed }) => [styles.actionCard, pressed && styles.pressed]}
+              style={({ pressed }) => [
+                styles.actionCard,
+                { backgroundColor: themeColors.surface, borderColor: themeColors.surfaceBorder },
+                pressed && styles.pressed,
+              ]}
             >
               <View style={[styles.actionIcon, { backgroundColor: '#ECFDF5' }]}>
                 <Ionicons name="shuffle" size={20} color={COLORS.secondary} />
               </View>
-              <Text style={styles.actionTitle}>Acak Jadwal</Text>
-              <Text style={styles.actionSub}>Rotasi Mingguan</Text>
+              <Text style={[styles.actionTitle, { color: themeColors.text }]}>Acak Jadwal</Text>
+              <Text style={[styles.actionSub, { color: themeColors.textMuted }]}>Rotasi Mingguan</Text>
             </Pressable>
 
             <Pressable 
               onPress={() => router.push('/notifications' as any)}
-              style={({ pressed }) => [styles.actionCard, pressed && styles.pressed]}
+              style={({ pressed }) => [
+                styles.actionCard,
+                { backgroundColor: themeColors.surface, borderColor: themeColors.surfaceBorder },
+                pressed && styles.pressed,
+              ]}
             >
               <View style={[styles.actionIcon, { backgroundColor: '#FEF3C7' }]}>
                 <Ionicons name="notifications" size={20} color={COLORS.warning} />
               </View>
-              <Text style={styles.actionTitle}>Push Demo</Text>
-              <Text style={styles.actionSub}>Notifikasi</Text>
+              <Text style={[styles.actionTitle, { color: themeColors.text }]}>Push Demo</Text>
+              <Text style={[styles.actionSub, { color: themeColors.textMuted }]}>Notifikasi</Text>
             </Pressable>
 
             <Pressable 
               onPress={() => router.push('/(tabs)/location' as Href)}
-              style={({ pressed }) => [styles.actionCard, pressed && styles.pressed]}
+              style={({ pressed }) => [
+                styles.actionCard,
+                { backgroundColor: themeColors.surface, borderColor: themeColors.surfaceBorder },
+                pressed && styles.pressed,
+              ]}
             >
               <View style={[styles.actionIcon, { backgroundColor: '#FCE7F3' }]}>
                 <Ionicons name="location" size={20} color={COLORS.accent} />
               </View>
-              <Text style={styles.actionTitle}>Lokasi Kos</Text>
-              <Text style={styles.actionSub}>GPS & Peta</Text>
+              <Text style={[styles.actionTitle, { color: themeColors.text }]}>Lokasi Kos</Text>
+              <Text style={[styles.actionSub, { color: themeColors.textMuted }]}>GPS & Peta</Text>
             </Pressable>
           </View>
 
           {/* Push Notification Integration Status Card */}
           <Pressable
             onPress={() => router.push('/notifications' as any)}
-            style={({ pressed }) => [styles.pushCard, pressed && styles.pressed]}
+            style={({ pressed }) => [
+              styles.pushCard,
+              { backgroundColor: themeColors.surface },
+              pressed && styles.pressed,
+            ]}
           >
             <View style={styles.pushCardIcon}>
               <Ionicons name="notifications" size={20} color="#FFFFFF" />
             </View>
             <View style={{ flex: 1 }}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                <Text style={styles.pushCardTitle}>Push Notification Integration</Text>
+                <Text style={[styles.pushCardTitle, { color: themeColors.text }]}>
+                  Push Notification Integration
+                </Text>
                 {unreadCount > 0 && (
                   <View style={styles.pushUnreadPill}>
                     <Text style={styles.pushUnreadPillText}>{unreadCount} Baru</Text>
                   </View>
                 )}
               </View>
-              <Text style={styles.pushCardSub} numberOfLines={1}>
+              <Text style={[styles.pushCardSub, { color: themeColors.textSecondary }]} numberOfLines={1}>
                 {registeredDevice
                   ? `Perangkat Terdaftar • ${expoPushToken?.substring(0, 24)}...`
                   : permissionStatus === 'granted'
@@ -292,14 +324,20 @@ export default function HomeScreen() {
           {/* Location-Based & Geofencing Status Card */}
           <Pressable
             onPress={() => router.push('/location' as any)}
-            style={({ pressed }) => [styles.locationCard, pressed && styles.pressed]}
+            style={({ pressed }) => [
+              styles.locationCard,
+              { backgroundColor: themeColors.surface },
+              pressed && styles.pressed,
+            ]}
           >
             <View style={styles.locationCardIcon}>
               <Ionicons name="location" size={20} color="#FFFFFF" />
             </View>
             <View style={{ flex: 1 }}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                <Text style={styles.pushCardTitle}>Lokasi GPS & Geofencing</Text>
+                <Text style={[styles.pushCardTitle, { color: themeColors.text }]}>
+                  Lokasi GPS & Geofencing
+                </Text>
                 <View
                   style={[
                     styles.geoMiniPill,
@@ -316,7 +354,7 @@ export default function HomeScreen() {
                   </Text>
                 </View>
               </View>
-              <Text style={styles.pushCardSub} numberOfLines={1}>
+              <Text style={[styles.pushCardSub, { color: themeColors.textSecondary }]} numberOfLines={1}>
                 {activeZone.label} • Lat {currentLocation.latitude.toFixed(4)}, Lng{' '}
                 {currentLocation.longitude.toFixed(4)}
               </Text>
@@ -354,6 +392,34 @@ export default function HomeScreen() {
             <Ionicons name="chevron-forward" size={18} color={COLORS.primary} />
           </Pressable>
 
+          {/* Performance Optimization & Memory Management Card (Sprint 11) */}
+          <Pressable
+            onPress={() => router.push('/performance' as any)}
+            style={({ pressed }) => [
+              styles.lifecycleCard,
+              { backgroundColor: themeColors.surface, borderColor: '#6EE7B7' },
+              pressed && styles.pressed,
+            ]}
+          >
+            <View style={styles.perfCardIcon}>
+              <Ionicons name="speedometer" size={20} color="#FFFFFF" />
+            </View>
+            <View style={{ flex: 1 }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                <Text style={[styles.pushCardTitle, { color: themeColors.text }]}>
+                  Performa & Memori (Sprint 11)
+                </Text>
+                <View style={styles.perfPill}>
+                  <Text style={styles.perfPillText}>{metrics.fps} FPS</Text>
+                </View>
+              </View>
+              <Text style={[styles.pushCardSub, { color: themeColors.textSecondary }]} numberOfLines={1}>
+                CPU {metrics.cpuUsagePercent}% • RAM {metrics.memoryMb} MB • Memo & Cleanup
+              </Text>
+            </View>
+            <Ionicons name="chevron-forward" size={18} color={COLORS.primary} />
+          </Pressable>
+
           {/* Real-time Accelerometer & Motion Detection Card */}
           <SensorMonitorCard />
 
@@ -361,22 +427,35 @@ export default function HomeScreen() {
           <View style={styles.sectionHeader}>
             <View style={{ flexDirection: 'row', alignItems: 'center' }}>
               <Ionicons name="sparkles" size={18} color={COLORS.primary} style={{ marginRight: 6 }} />
-              <Text style={styles.sectionTitle}>Piket Hari Ini ({today})</Text>
+              <Text style={[styles.sectionTitle, { color: themeColors.text }]}>Piket Hari Ini ({today})</Text>
             </View>
             <Text style={styles.sectionBadge}>{todayTasks.length} Tugas</Text>
           </View>
 
           {/* Duty Roommates Badge Banner */}
           {todayDutyRoommates.length > 0 && (
-            <View style={styles.dutyBanner}>
-              <Text style={styles.dutyBannerLabel}>👑 Petugas Piket Hari Ini:</Text>
+            <View
+              style={[
+                styles.dutyBanner,
+                { backgroundColor: themeColors.surface, borderColor: themeColors.surfaceBorder },
+              ]}
+            >
+              <Text style={[styles.dutyBannerLabel, { color: themeColors.textSecondary }]}>
+                👑 Petugas Piket Hari Ini:
+              </Text>
               <View style={styles.dutyAvatarsRow}>
                 {todayDutyRoommates.map(r => (
-                  <View key={r.id} style={styles.dutyBadge}>
+                  <View
+                    key={r.id}
+                    style={[
+                      styles.dutyBadge,
+                      { backgroundColor: themeColors.background, borderColor: themeColors.surfaceBorder },
+                    ]}
+                  >
                     <View style={[styles.dutyAvatar, { backgroundColor: r.avatarColor }]}>
                       <Text style={styles.dutyAvatarText}>{r.name[0]}</Text>
                     </View>
-                    <Text style={styles.dutyName}>{r.name}</Text>
+                    <Text style={[styles.dutyName, { color: themeColors.text }]}>{r.name}</Text>
                   </View>
                 ))}
               </View>
@@ -385,10 +464,17 @@ export default function HomeScreen() {
 
           {/* Today's Task List */}
           {todayTasks.length === 0 ? (
-            <View style={styles.emptyState}>
-              <Ionicons name="happy-outline" size={42} color={COLORS.textMuted} />
-              <Text style={styles.emptyTitle}>Tidak ada piket hari ini!</Text>
-              <Text style={styles.emptySub}>Nikmati hari santai di kos, atau tambah tugas baru jika perlu.</Text>
+            <View
+              style={[
+                styles.emptyState,
+                { backgroundColor: themeColors.surface, borderColor: themeColors.surfaceBorder },
+              ]}
+            >
+              <Ionicons name="happy-outline" size={42} color={themeColors.textMuted} />
+              <Text style={[styles.emptyTitle, { color: themeColors.text }]}>Tidak ada piket hari ini!</Text>
+              <Text style={[styles.emptySub, { color: themeColors.textMuted }]}>
+                Nikmati hari santai di kos, atau tambah tugas baru jika perlu.
+              </Text>
             </View>
           ) : (
             todayTasks.map(task => (
@@ -398,7 +484,7 @@ export default function HomeScreen() {
 
           {/* All Remaining Tasks Overview */}
           <View style={[styles.sectionHeader, { marginTop: SPACING.lg }]}>
-            <Text style={styles.sectionTitle}>📋 Semua Jadwal Kebersihan</Text>
+            <Text style={[styles.sectionTitle, { color: themeColors.text }]}>📋 Semua Jadwal Kebersihan</Text>
             <Text style={styles.sectionBadge}>{displayTasks.length} Total</Text>
           </View>
 
@@ -694,6 +780,26 @@ const styles = StyleSheet.create({
     fontSize: 9,
     fontWeight: '800',
     color: '#6D28D9',
+  },
+  perfCardIcon: {
+    width: 38,
+    height: 38,
+    borderRadius: 12,
+    backgroundColor: '#059669',
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginRight: 12,
+  },
+  perfPill: {
+    backgroundColor: '#D1FAE5',
+    paddingHorizontal: 6,
+    paddingVertical: 1,
+    borderRadius: RADIUS.full,
+  },
+  perfPillText: {
+    fontSize: 9,
+    fontWeight: '800',
+    color: '#065F46',
   },
   geoMiniPill: {
     paddingHorizontal: 6,

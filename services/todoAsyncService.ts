@@ -35,13 +35,14 @@ export const TodoAsyncService = {
    * 01. TAMPILKAN DATA API (GET /todos?_limit=10)
    * Mengambil daftar tugas dari REST API secara asinkron menggunakan fetch & async/await.
    */
-  async getTodos(limit = 10): Promise<AsyncTodo[]> {
+  async getTodos(limit = 10, signal?: AbortSignal): Promise<AsyncTodo[]> {
     console.log(`[REST API GET] Fetching ${API_BASE_URL}?_limit=${limit}...`);
     const response = await fetch(`${API_BASE_URL}?_limit=${limit}`, {
       method: 'GET',
       headers: {
         Accept: 'application/json',
       },
+      signal,
     });
 
     if (!response.ok) {

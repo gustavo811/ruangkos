@@ -200,32 +200,48 @@ export default function HistoryScreen() {
         >
           {/* Stats Summary Widget */}
           <View style={styles.statsRow}>
-            <View style={styles.statBox}>
+            <View
+              style={[
+                styles.statBox,
+                { backgroundColor: themeColors.surface, borderColor: themeColors.surfaceBorder },
+              ]}
+            >
               <Text style={styles.statVal}>{displayHistory.length}</Text>
-              <Text style={styles.statLbl}>Aktivitas Selesai</Text>
+              <Text style={[styles.statLbl, { color: themeColors.textMuted }]}>Aktivitas Selesai</Text>
             </View>
 
-            <View style={styles.statBox}>
+            <View
+              style={[
+                styles.statBox,
+                { backgroundColor: themeColors.surface, borderColor: themeColors.surfaceBorder },
+              ]}
+            >
               <Text style={[styles.statVal, { color: COLORS.secondary }]}>{displayScore}%</Text>
-              <Text style={styles.statLbl}>Indeks Kebersihan</Text>
+              <Text style={[styles.statLbl, { color: themeColors.textMuted }]}>Indeks Kebersihan</Text>
             </View>
           </View>
 
           {/* Activity Log Section */}
           <View style={styles.sectionHeader}>
-            <Text style={styles.sectionTitle}>📜 Catatan Aktivitas Terakhir</Text>
+            <Text style={[styles.sectionTitle, { color: themeColors.text }]}>📜 Catatan Aktivitas Terakhir</Text>
           </View>
 
           {displayHistory.slice(0, 10).map(item => (
-            <View key={item.id} style={styles.historyCard}>
+            <View
+              key={item.id}
+              style={[
+                styles.historyCard,
+                { backgroundColor: themeColors.surface, borderColor: themeColors.surfaceBorder },
+              ]}
+            >
               <View style={styles.historyIconCircle}>
                 <Ionicons name="checkmark-done-circle" size={24} color={COLORS.secondary} />
               </View>
 
               <View style={styles.historyTextCol}>
-                <Text style={styles.historyTaskTitle}>{item.taskTitle}</Text>
-                <Text style={styles.historySub}>
-                  Oleh <Text style={styles.historyName}>{item.completedByRoommateName}</Text> • {formatDate(item.completedAt)}
+                <Text style={[styles.historyTaskTitle, { color: themeColors.text }]}>{item.taskTitle}</Text>
+                <Text style={[styles.historySub, { color: themeColors.textMuted }]}>
+                  Oleh <Text style={[styles.historyName, { color: themeColors.textSecondary }]}>{item.completedByRoommateName}</Text> • {formatDate(item.completedAt)}
                 </Text>
               </View>
 
@@ -238,57 +254,62 @@ export default function HistoryScreen() {
 
         {/* Settings Section */}
         <View style={[styles.sectionHeader, { marginTop: SPACING.lg }]}>
-          <Text style={styles.sectionTitle}>⚙️ Pengaturan & Notifikasi</Text>
+          <Text style={[styles.sectionTitle, { color: themeColors.text }]}>⚙️ Pengaturan & Notifikasi</Text>
         </View>
 
-        <View style={styles.settingsCard}>
+        <View
+          style={[
+            styles.settingsCard,
+            { backgroundColor: themeColors.surface, borderColor: themeColors.surfaceBorder },
+          ]}
+        >
           {/* Sound Toggle */}
           <View style={styles.settingRow}>
             <View style={styles.settingLeft}>
               <Ionicons name="volume-high-outline" size={20} color={COLORS.primary} style={{ marginRight: 10 }} />
               <View>
-                <Text style={styles.settingTitle}>Suara Notifikasi</Text>
-                <Text style={styles.settingSub}>Bunyi saat jadwal piket tiba</Text>
+                <Text style={[styles.settingTitle, { color: themeColors.text }]}>Suara Notifikasi</Text>
+                <Text style={[styles.settingSub, { color: themeColors.textMuted }]}>Bunyi saat jadwal piket tiba</Text>
               </View>
             </View>
             <Switch
               value={settings.soundEnabled}
               onValueChange={val => updateSettings({ soundEnabled: val })}
-              trackColor={{ false: COLORS.surfaceMuted, true: COLORS.primaryLight }}
+              trackColor={{ false: themeColors.surfaceMuted, true: COLORS.primaryLight }}
               thumbColor={settings.soundEnabled ? COLORS.primary : '#FFFFFF'}
             />
           </View>
 
           {/* Haptic Toggle */}
-          <View style={[styles.settingRow, styles.settingBorder]}>
+          <View style={[styles.settingRow, styles.settingBorder, { borderTopColor: themeColors.surfaceBorder }]}>
             <View style={styles.settingLeft}>
               <Ionicons name="hand-right-outline" size={20} color={COLORS.secondary} style={{ marginRight: 10 }} />
               <View>
-                <Text style={styles.settingTitle}>Haptic Feedback (Getaran)</Text>
-                <Text style={styles.settingSub}>Efek getar saat tombol/check diselesaikan</Text>
+                <Text style={[styles.settingTitle, { color: themeColors.text }]}>Haptic Feedback (Getaran)</Text>
+                <Text style={[styles.settingSub, { color: themeColors.textMuted }]}>Efek getar saat tombol/check diselesaikan</Text>
               </View>
             </View>
             <Switch
               value={settings.hapticEnabled}
               onValueChange={val => updateSettings({ hapticEnabled: val })}
-              trackColor={{ false: COLORS.surfaceMuted, true: COLORS.secondaryLight }}
+              trackColor={{ false: themeColors.surfaceMuted, true: COLORS.secondaryLight }}
               thumbColor={settings.hapticEnabled ? COLORS.secondary : '#FFFFFF'}
             />
           </View>
 
           {/* Auto Rotate Toggle */}
-          <View style={[styles.settingRow, styles.settingBorder]}>
+          <View style={[styles.settingRow, styles.settingBorder, { borderTopColor: themeColors.surfaceBorder }]}>
             <View style={styles.settingLeft}>
               <Ionicons name="repeat-outline" size={20} color={COLORS.warning} style={{ marginRight: 10 }} />
               <View>
-                <Text style={styles.settingTitle}>Rotasi Piket Mingguan</Text>
-                <Text style={styles.settingSub}>Otomatis acak tugas per minggu</Text>
+                <Text style={[styles.settingTitle, { color: themeColors.text }]}>Rotasi Piket Mingguan</Text>
+                <Text style={[styles.settingSub, { color: themeColors.textMuted }]}>Otomatis acak tugas per minggu</Text>
               </View>
             </View>
             <Switch
               value={settings.autoRotateWeekly}
               onValueChange={val => updateSettings({ autoRotateWeekly: val })}
-              trackColor={{ false: COLORS.surfaceMuted, true: '#FDE68A' }}
+              trackColor={{ false: themeColors.surfaceMuted, true: '#FDE68A' }}
               thumbColor={settings.autoRotateWeekly ? COLORS.warning : '#FFFFFF'}
             />
           </View>
@@ -296,39 +317,49 @@ export default function HistoryScreen() {
           {/* Push Notification Integration Link */}
           <Pressable
             onPress={() => router.push('/notifications' as any)}
-            style={({ pressed }) => [styles.settingRow, styles.settingBorder, pressed && styles.pressed]}
+            style={({ pressed }) => [
+              styles.settingRow,
+              styles.settingBorder,
+              { borderTopColor: themeColors.surfaceBorder },
+              pressed && styles.pressed,
+            ]}
           >
             <View style={styles.settingLeft}>
               <Ionicons name="notifications-outline" size={20} color={COLORS.primary} style={{ marginRight: 10 }} />
               <View>
-                <Text style={styles.settingTitle}>Push Notification & Expo Token</Text>
-                <Text style={styles.settingSub}>
+                <Text style={[styles.settingTitle, { color: themeColors.text }]}>Push Notification & Expo Token</Text>
+                <Text style={[styles.settingSub, { color: themeColors.textMuted }]}>
                   Izin: {permissionStatus} • {registeredDevice ? 'Perangkat Terdaftar' : 'Belum Terdaftar'}
                 </Text>
               </View>
             </View>
-            <Ionicons name="chevron-forward" size={18} color={COLORS.textMuted} />
+            <Ionicons name="chevron-forward" size={18} color={themeColors.textMuted} />
           </Pressable>
 
           {/* Location-Based & Geofencing Link */}
           <Pressable
             onPress={() => router.push('/location' as any)}
-            style={({ pressed }) => [styles.settingRow, styles.settingBorder, pressed && styles.pressed]}
+            style={({ pressed }) => [
+              styles.settingRow,
+              styles.settingBorder,
+              { borderTopColor: themeColors.surfaceBorder },
+              pressed && styles.pressed,
+            ]}
           >
             <View style={styles.settingLeft}>
               <Ionicons name="location-outline" size={20} color={COLORS.secondary} style={{ marginRight: 10 }} />
               <View>
-                <Text style={styles.settingTitle}>Lokasi GPS, Peta & Geofencing</Text>
-                <Text style={styles.settingSub}>
+                <Text style={[styles.settingTitle, { color: themeColors.text }]}>Lokasi GPS, Peta & Geofencing</Text>
+                <Text style={[styles.settingSub, { color: themeColors.textMuted }]}>
                   Koordinat, Reverse Geocoding & Optimasi Baterai
                 </Text>
               </View>
             </View>
-            <Ionicons name="chevron-forward" size={18} color={COLORS.textMuted} />
+            <Ionicons name="chevron-forward" size={18} color={themeColors.textMuted} />
           </Pressable>
 
           {/* Theme Mode Toggle (Persisted via AsyncStorage) */}
-          <View style={[styles.settingRow, styles.settingBorder]}>
+          <View style={[styles.settingRow, styles.settingBorder, { borderTopColor: themeColors.surfaceBorder }]}>
             <View style={styles.settingLeft}>
               <Ionicons
                 name={themeMode === 'dark' ? 'moon-outline' : 'sunny-outline'}
@@ -337,8 +368,8 @@ export default function HistoryScreen() {
                 style={{ marginRight: 10 }}
               />
               <View>
-                <Text style={styles.settingTitle}>Mode Tema Gelap</Text>
-                <Text style={styles.settingSub}>
+                <Text style={[styles.settingTitle, { color: themeColors.text }]}>Mode Tema Gelap</Text>
+                <Text style={[styles.settingSub, { color: themeColors.textMuted }]}>
                   Tema aktif: {themeMode === 'dark' ? 'Gelap (Dark)' : 'Terang (Light)'} • Persisten
                 </Text>
               </View>
@@ -346,7 +377,7 @@ export default function HistoryScreen() {
             <Switch
               value={themeMode === 'dark'}
               onValueChange={() => void toggleThemeMode()}
-              trackColor={{ false: COLORS.surfaceMuted, true: COLORS.primaryLight }}
+              trackColor={{ false: themeColors.surfaceMuted, true: COLORS.primaryLight }}
               thumbColor={themeMode === 'dark' ? COLORS.primary : '#FFFFFF'}
             />
           </View>
@@ -354,24 +385,55 @@ export default function HistoryScreen() {
           {/* State Management & App Lifecycle Link */}
           <Pressable
             onPress={() => router.push('/lifecycle' as any)}
-            style={({ pressed }) => [styles.settingRow, styles.settingBorder, pressed && styles.pressed]}
+            style={({ pressed }) => [
+              styles.settingRow,
+              styles.settingBorder,
+              { borderTopColor: themeColors.surfaceBorder },
+              pressed && styles.pressed,
+            ]}
           >
             <View style={styles.settingLeft}>
               <Ionicons name="pulse-outline" size={20} color="#7C3AED" style={{ marginRight: 10 }} />
               <View>
-                <Text style={styles.settingTitle}>State Management & App Lifecycle</Text>
-                <Text style={styles.settingSub}>
+                <Text style={[styles.settingTitle, { color: themeColors.text }]}>State Management & App Lifecycle</Text>
+                <Text style={[styles.settingSub, { color: themeColors.textMuted }]}>
                   AppState: {currentAppState.toUpperCase()} • AsyncStorage Hydration
                 </Text>
               </View>
             </View>
-            <Ionicons name="chevron-forward" size={18} color={COLORS.textMuted} />
+            <Ionicons name="chevron-forward" size={18} color={themeColors.textMuted} />
+          </Pressable>
+
+          {/* Performance & Memory Monitor Link (Sprint 11) */}
+          <Pressable
+            onPress={() => router.push('/performance' as any)}
+            style={({ pressed }) => [
+              styles.settingRow,
+              styles.settingBorder,
+              { borderTopColor: themeColors.surfaceBorder },
+              pressed && styles.pressed,
+            ]}
+          >
+            <View style={styles.settingLeft}>
+              <Ionicons name="speedometer-outline" size={20} color="#059669" style={{ marginRight: 10 }} />
+              <View>
+                <Text style={[styles.settingTitle, { color: themeColors.text }]}>Performa & Memori (Sprint 11)</Text>
+                <Text style={[styles.settingSub, { color: themeColors.textMuted }]}>
+                  Monitor FPS/CPU/RAM • FlatList & Image Cache • Resource Cleanup
+                </Text>
+              </View>
+            </View>
+            <Ionicons name="chevron-forward" size={18} color={themeColors.textMuted} />
           </Pressable>
 
           {/* Reset Button */}
           <Pressable 
             onPress={handleResetData}
-            style={({ pressed }) => [styles.resetBtn, pressed && styles.pressed]}
+            style={({ pressed }) => [
+              styles.resetBtn,
+              { borderTopColor: themeColors.surfaceBorder },
+              pressed && styles.pressed,
+            ]}
           >
             <Ionicons name="refresh-outline" size={18} color={COLORS.danger} style={{ marginRight: 6 }} />
             <Text style={styles.resetBtnText}>Reset Data Demo Ke Default</Text>

@@ -1,31 +1,48 @@
-import React from 'react';
+import React, { useMemo } from 'react';
 import { StyleSheet, Text, View, Pressable } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useApp } from '../context/AppContext';
+import { useAuth } from '../context/AuthContext';
+import { usePerformance } from '../context/PerformanceContext';
 import { COLORS, RADIUS, SHADOWS, SPACING } from '../constants/theme';
 
-export const CleanlinessProgressCard: React.FC<{ onAddTask?: () => void }> = ({ onAddTask }) => {
-  const { cleanlinessScore, tasks } = useApp();
+const getStatusText = (score: number) => {
+  if (score >= 80) return { title: 'Kos Super Bersih! ✨', color: COLORS.secondary, bg: '#ECFDF5' };
+  if (score >= 50) return { title: 'Kos Cukup Rapi! 👍', color: COLORS.warning, bg: '#FFFBEB' };
+  return { title: 'Perlu Kerja Bakti! 🧹', color: COLORS.danger, bg: '#FEF2F2' };
+};
 
-  const totalTasks = tasks.length;
-  const completedTasks = tasks.filter(t => t.isCompleted).length;
-  const pendingTasks = totalTasks - completedTasks;
+const CleanlinessProgressCardComponent: React.FC<{ onAddTask?: () => void }> = ({ onAddTask }) => {
+  const { cleanlinessScore, tasks, themeColors } = useApp();
+  const { user } = useAuth();
+  const { recordRender } = usePerformance();
 
-  const getStatusText = (score: number) => {
-    if (score >= 80) return { title: 'Kos Super Bersih! ✨', color: COLORS.secondary, bg: '#ECFDF5' };
-    if (score >= 50) return { title: 'Kos Cukup Rapi! 👍', color: COLORS.warning, bg: '#FFFBEB' };
-    return { title: 'Perlu Kerja Bakti! 🧹', color: COLORS.danger, bg: '#FEF2F2' };
-  };
+  recordRender('CleanlinessProgressCard');
 
-  const status = getStatusText(cleanlinessScore);
+  const { completedTasks, pendingTasks } = useMemo(() => {
+    const completed = tasks.filter((t) => t.isCompleted).length;
+    return {
+      completedTasks: completed,
+      pendingTasks: tasks.length - completed,
+    };
+  }, [tasks]);
+
+  const status = useMemo(() => getStatusText(cleanlinessScore), [cleanlinessScore]);
 
   return (
-    <View style={styles.card}>
+    <View
+      style={[
+        styles.card,
+        { backgroundColor: themeColors.surface, borderColor: themeColors.surfaceBorder },
+      ]}
+    >
       <View style={styles.topRow}>
         <View style={styles.textContainer}>
-          <Text style={styles.greeting}>Halo, Anak Kos! 🏠</Text>
-          <Text style={styles.cardTitle}>{status.title}</Text>
-          <Text style={styles.cardSub}>
+          <Text style={styles.greeting}>
+            Halo, {user?.name ? user.name.split(' ')[0] : 'Anak Kos'}! 🏠
+          </Text>
+          <Text style={[styles.cardTitle, { color: themeColors.text }]}>{status.title}</Text>
+          <Text style={[styles.cardSub, { color: themeColors.textSecondary }]}>
             {pendingTasks === 0
               ? 'Hebat! Semua tugas kebersihan telah selesai.'
               : `${pendingTasks} tugas kebersihan menunggu hari ini.`}
@@ -33,14 +50,19 @@ export const CleanlinessProgressCard: React.FC<{ onAddTask?: () => void }> = ({ 
         </View>
 
         {/* Circular Score Display */}
-        <View style={[styles.scoreBadge, { borderColor: status.color }]}>
+        <View
+          style={[
+            styles.scoreBadge,
+            { borderColor: status.color, backgroundColor: themeColors.background },
+          ]}
+        >
           <Text style={[styles.scoreValue, { color: status.color }]}>{cleanlinessScore}%</Text>
-          <Text style={styles.scoreLabel}>Bersih</Text>
+          <Text style={[styles.scoreLabel, { color: themeColors.textMuted }]}>Bersih</Text>
         </View>
       </View>
 
       {/* Progress Bar */}
-      <View style={styles.progressBarBg}>
+      <View style={[styles.progressBarBg, { backgroundColor: themeColors.surfaceMuted }]}>
         <View 
           style={[
             styles.progressBarFill, 
@@ -53,12 +75,12 @@ export const CleanlinessProgressCard: React.FC<{ onAddTask?: () => void }> = ({ 
       <View style={styles.footerRow}>
         <View style={styles.statItem}>
           <Ionicons name="checkmark-circle-outline" size={16} color={COLORS.secondary} />
-          <Text style={styles.statText}>{completedTasks} Selesai</Text>
+          <Text style={[styles.statText, { color: themeColors.textSecondary }]}>{completedTasks} Selesai</Text>
         </View>
 
         <View style={styles.statItem}>
           <Ionicons name="time-outline" size={16} color={COLORS.warning} />
-          <Text style={styles.statText}>{pendingTasks} Tertunda</Text>
+          <Text style={[styles.statText, { color: themeColors.textSecondary }]}>{pendingTasks} Tertunda</Text>
         </View>
 
         {onAddTask && (
@@ -71,6 +93,8 @@ export const CleanlinessProgressCard: React.FC<{ onAddTask?: () => void }> = ({ 
     </View>
   );
 };
+
+export const CleanlinessProgressCard = React.memo(CleanlinessProgressCardComponent);
 
 const styles = StyleSheet.create({
   card: {

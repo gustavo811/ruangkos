@@ -1,4 +1,4 @@
-import React, { createContext, useCallback, useContext, useState, useEffect } from 'react';
+import React, { createContext, useCallback, useContext, useState, useEffect, useMemo, useRef } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Haptics from 'expo-haptics';
 import {
@@ -121,9 +121,30 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     void loadData();
   }, [loadData]);
 
-  // Helper to trigger haptics
-  const triggerHaptic = (type: 'success' | 'medium' | 'light' = 'medium') => {
-    if (!settings.hapticEnabled) return;
+  const tasksRef = useRef<Task[]>(tasks);
+  const roommatesRef = useRef<Roommate[]>(roommates);
+  const historyRef = useRef<HistoryItem[]>(history);
+  const settingsRef = useRef<AppSettings>(settings);
+
+  useEffect(() => {
+    tasksRef.current = tasks;
+  }, [tasks]);
+
+  useEffect(() => {
+    roommatesRef.current = roommates;
+  }, [roommates]);
+
+  useEffect(() => {
+    historyRef.current = history;
+  }, [history]);
+
+  useEffect(() => {
+    settingsRef.current = settings;
+  }, [settings]);
+
+  // Helper to trigger haptics (stable via settingsRef)
+  const triggerHaptic = useCallback((type: 'success' | 'medium' | 'light' = 'medium') => {
+    if (!settingsRef.current.hapticEnabled) return;
     try {
       if (type === 'success') {
         Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
@@ -135,32 +156,66 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     } catch {
       // safe fallback for web
     }
-  };
+  }, []);
+
+  // Notification Simulation
+  const triggerNotification = useCallback(
+    (
+      title: string,
+      message: string,
+      options?: {
+        id?: string;
+        targetRoute?: string;
+        category?: NotificationCategory;
+      }
+    ) => {
+      setActiveNotification({
+        id: options?.id,
+        title,
+        message,
+        visible: true,
+        targetRoute: options?.targetRoute,
+        category: options?.category,
+      });
+    },
+    []
+  );
+
+  const dismissNotification = useCallback(() => {
+    setActiveNotification((prev) => {
+      if (!prev || !prev.visible) return prev;
+      return { ...prev, visible: false };
+    });
+  }, []);
 
   // Task Actions
-  const addTask = async (newTaskData: Omit<Task, 'id' | 'isCompleted'>) => {
+  const addTask = useCallback(async (newTaskData: Omit<Task, 'id' | 'isCompleted'>) => {
     const newTask: Task = {
       ...newTaskData,
       id: `task-${Date.now()}`,
       isCompleted: false,
     };
-    const updated = [newTask, ...tasks];
+    const updated = [newTask, ...tasksRef.current];
     setTasks(updated);
     await AsyncStorage.setItem(STORAGE_KEYS.TASKS, JSON.stringify(updated));
     triggerHaptic('success');
-  };
+  }, [triggerHaptic]);
 
-  const toggleTaskComplete = async (taskId: string) => {
-    const targetTask = tasks.find(t => t.id === taskId);
+  const toggleTaskComplete = useCallback(async (taskId: string) => {
+    const currentTasks = tasksRef.current;
+    const currentRoommates = roommatesRef.current;
+    const currentHistory = historyRef.current;
+
+    const targetTask = currentTasks.find(t => t.id === taskId);
     if (!targetTask) return;
 
     const willBeCompleted = !targetTask.isCompleted;
     const nowIso = new Date().toISOString();
 
-    const assignedRoommate = roommates.find(r => r.id === targetTask.assignedRoommateId);
+    const assignedRoommate = currentRoommates.find(r => r.id === targetTask.assignedRoommateId);
     const roommateName = assignedRoommate ? assignedRoommate.name : 'Penghuni Kos';
 
-    const updatedTasks = tasks.map(t => {
+    const updatedTasks = currentTasks.map(t => {
       if (t.id === taskId) {
         return {
           ...t,
@@ -179,7 +234,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     if (willBeCompleted && assignedRoommate) {
       const points = targetTask.priority === 'Tinggi' ? 20 : targetTask.priority === 'Sedang' ? 15 : 10;
       
-      const updatedRoommates = roommates.map(r => {
+      const updatedRoommates = currentRoommates.map(r => {
         if (r.id === assignedRoommate.id) {
           return {
             ...r,
@@ -201,7 +256,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         completedAt: nowIso,
         pointsEarned: points,
       };
-      const updatedHistory = [newHistItem, ...history];
+      const updatedHistory = [newHistItem, ...currentHistory];
       setHistory(updatedHistory);
       await AsyncStorage.setItem(STORAGE_KEYS.HISTORY, JSON.stringify(updatedHistory));
 
@@ -210,49 +265,51 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     } else {
       triggerHaptic('medium');
     }
-  };
+  }, [triggerHaptic, triggerNotification]);
 
-  const deleteTask = async (taskId: string) => {
-    const updated = tasks.filter(t => t.id !== taskId);
+  const deleteTask = useCallback(async (taskId: string) => {
+    const updated = tasksRef.current.filter(t => t.id !== taskId);
     setTasks(updated);
     await AsyncStorage.setItem(STORAGE_KEYS.TASKS, JSON.stringify(updated));
     triggerHaptic('light');
-  };
+  }, [triggerHaptic]);
 
-  const editTask = async (updatedTask: Task) => {
-    const updated = tasks.map(t => (t.id === updatedTask.id ? updatedTask : t));
+  const editTask = useCallback(async (updatedTask: Task) => {
+    const updated = tasksRef.current.map(t => (t.id === updatedTask.id ? updatedTask : t));
     setTasks(updated);
     await AsyncStorage.setItem(STORAGE_KEYS.TASKS, JSON.stringify(updated));
     triggerHaptic('medium');
-  };
+  }, [triggerHaptic]);
 
   // Roommate Actions
-  const addRoommate = async (roommateData: Omit<Roommate, 'id' | 'score' | 'tasksCompletedCount'>) => {
+  const addRoommate = useCallback(async (roommateData: Omit<Roommate, 'id' | 'score' | 'tasksCompletedCount'>) => {
     const newRoommate: Roommate = {
       ...roommateData,
       id: `roommate-${Date.now()}`,
       score: 0,
       tasksCompletedCount: 0,
     };
-    const updated = [...roommates, newRoommate];
+    const updated = [...roommatesRef.current, newRoommate];
     setRoommates(updated);
     await AsyncStorage.setItem(STORAGE_KEYS.ROOMMATES, JSON.stringify(updated));
     triggerHaptic('success');
-  };
+  }, [triggerHaptic]);
 
-  const deleteRoommate = async (id: string) => {
-    const updated = roommates.filter(r => r.id !== id);
+  const deleteRoommate = useCallback(async (id: string) => {
+    const updated = roommatesRef.current.filter(r => r.id !== id);
     setRoommates(updated);
     await AsyncStorage.setItem(STORAGE_KEYS.ROOMMATES, JSON.stringify(updated));
     triggerHaptic('light');
-  };
+  }, [triggerHaptic]);
 
   // Schedule Action: Auto-rotate duties among roommates fairly
-  const rotateWeeklySchedule = async () => {
-    if (roommates.length === 0 || tasks.length === 0) return;
+  const rotateWeeklySchedule = useCallback(async () => {
+    const currentRoommates = roommatesRef.current;
+    const currentTasks = tasksRef.current;
+    if (currentRoommates.length === 0 || currentTasks.length === 0) return;
 
-    const roommateIds = roommates.map(r => r.id);
-    const updatedTasks = tasks.map((task, index) => {
+    const roommateIds = currentRoommates.map(r => r.id);
+    const updatedTasks = currentTasks.map((task, index) => {
       // Shift assignment index deterministically
       const nextRoommateId = roommateIds[(index + 1) % roommateIds.length];
       return {
@@ -270,58 +327,34 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       '🔄 Jadwal Berhasil Diacak!',
       'Pembagian tugas kebersihan minggu ini telah diperbarui secara adil.'
     );
-  };
-
-  // Notification Simulation
-  const triggerNotification = (
-    title: string,
-    message: string,
-    options?: {
-      id?: string;
-      targetRoute?: string;
-      category?: NotificationCategory;
-    }
-  ) => {
-    setActiveNotification({
-      id: options?.id,
-      title,
-      message,
-      visible: true,
-      targetRoute: options?.targetRoute,
-      category: options?.category,
-    });
-  };
-
-  const dismissNotification = () => {
-    setActiveNotification(prev => prev ? { ...prev, visible: false } : null);
-  };
+  }, [triggerHaptic, triggerNotification]);
 
   // Settings
-  const updateSettings = async (newSettings: Partial<AppSettings>) => {
-    const updated = { ...settings, ...newSettings };
+  const updateSettings = useCallback(async (newSettings: Partial<AppSettings>) => {
+    const updated = { ...settingsRef.current, ...newSettings };
     setSettings(updated);
     await AsyncStorage.setItem(STORAGE_KEYS.SETTINGS, JSON.stringify(updated));
     setLastPersistedAt(new Date().toISOString());
-  };
+  }, []);
 
   const themeMode: ThemeMode = settings.themeMode || 'light';
-  const themeColors = getThemeColors(themeMode);
+  const themeColors = useMemo(() => getThemeColors(themeMode), [themeMode]);
 
-  const setThemeMode = async (mode: ThemeMode) => {
+  const setThemeMode = useCallback(async (mode: ThemeMode) => {
     await updateSettings({ themeMode: mode });
     triggerHaptic('light');
-  };
+  }, [triggerHaptic, updateSettings]);
 
-  const toggleThemeMode = async () => {
-    await setThemeMode(themeMode === 'light' ? 'dark' : 'light');
-  };
+  const toggleThemeMode = useCallback(async () => {
+    await setThemeMode(settingsRef.current.themeMode === 'dark' ? 'light' : 'dark');
+  }, [setThemeMode]);
 
-  const rehydrateFromStorage = async () => {
+  const rehydrateFromStorage = useCallback(async () => {
     await loadData();
     triggerHaptic('success');
-  };
+  }, [loadData, triggerHaptic]);
 
-  const resetToDefaultData = async () => {
+  const resetToDefaultData = useCallback(async () => {
     setTasks(INITIAL_TASKS);
     setRoommates(INITIAL_ROOMMATES);
     setHistory(INITIAL_HISTORY);
@@ -334,44 +367,75 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     ]);
     triggerHaptic('success');
     triggerNotification('✨ Data Direset', 'Semua data telah dikembalikan ke kondisi demo awal.');
-  };
+  }, [triggerHaptic, triggerNotification]);
 
   // Calculate Cleanliness Score (% of completed tasks out of total)
-  const totalTasks = tasks.length;
-  const completedTasks = tasks.filter(t => t.isCompleted).length;
-  const cleanlinessScore = totalTasks === 0 ? 100 : Math.round((completedTasks / totalTasks) * 100);
+  const cleanlinessScore = useMemo(() => {
+    const totalTasks = tasks.length;
+    if (totalTasks === 0) return 100;
+    const completedTasks = tasks.filter(t => t.isCompleted).length;
+    return Math.round((completedTasks / totalTasks) * 100);
+  }, [tasks]);
+
+  const contextValue = useMemo<AppContextType>(
+    () => ({
+      tasks,
+      roommates,
+      history,
+      settings,
+      activeNotification,
+      addTask,
+      toggleTaskComplete,
+      deleteTask,
+      editTask,
+      addRoommate,
+      deleteRoommate,
+      rotateWeeklySchedule,
+      triggerNotification,
+      dismissNotification,
+      updateSettings,
+      resetToDefaultData,
+      themeMode,
+      themeColors,
+      setThemeMode,
+      toggleThemeMode,
+      hydratedAt,
+      lastPersistedAt,
+      rehydrateFromStorage,
+      cleanlinessScore,
+    }),
+    [
+      tasks,
+      roommates,
+      history,
+      settings,
+      activeNotification,
+      addTask,
+      toggleTaskComplete,
+      deleteTask,
+      editTask,
+      addRoommate,
+      deleteRoommate,
+      rotateWeeklySchedule,
+      triggerNotification,
+      dismissNotification,
+      updateSettings,
+      resetToDefaultData,
+      themeMode,
+      themeColors,
+      setThemeMode,
+      toggleThemeMode,
+      hydratedAt,
+      lastPersistedAt,
+      rehydrateFromStorage,
+      cleanlinessScore,
+    ]
+  );
 
   if (!isLoaded) return null;
 
   return (
-    <AppContext.Provider
-      value={{
-        tasks,
-        roommates,
-        history,
-        settings,
-        activeNotification,
-        addTask,
-        toggleTaskComplete,
-        deleteTask,
-        editTask,
-        addRoommate,
-        deleteRoommate,
-        rotateWeeklySchedule,
-        triggerNotification,
-        dismissNotification,
-        updateSettings,
-        resetToDefaultData,
-        themeMode,
-        themeColors,
-        setThemeMode,
-        toggleThemeMode,
-        hydratedAt,
-        lastPersistedAt,
-        rehydrateFromStorage,
-        cleanlinessScore,
-      }}
-    >
+    <AppContext.Provider value={contextValue}>
       {children}
     </AppContext.Provider>
   );

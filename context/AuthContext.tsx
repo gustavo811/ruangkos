@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useEffect, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
 import * as Haptics from 'expo-haptics';
 import { AuthUser, JwtPayload, LoginCredentials, RegisterCredentials, StorageAuditItem } from '../types';
 import { SecureStorage, LocalStorage, STORAGE_KEYS, getStorageAudit } from '../services/storageService';
@@ -342,13 +342,13 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   /**
    * Task 02 (Sprint 10): Rehydrate active user directly from AsyncStorage.
    */
-  const rehydrateUserFromStorage = async (): Promise<AuthUser | null> => {
+  const rehydrateUserFromStorage = useCallback(async (): Promise<AuthUser | null> => {
     const storedUser = await LocalStorage.getObject<AuthUser>(STORAGE_KEYS.LOCAL_USER);
     if (storedUser) {
       setUser(storedUser);
     }
     return storedUser;
-  };
+  }, []);
 
   const decodedToken = token ? decodeJwt(token)?.payload || null : null;
 

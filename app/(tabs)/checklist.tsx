@@ -1,6 +1,6 @@
-import React, { useState, useCallback } from 'react';
+import React, { useState, useCallback, useMemo } from 'react';
 import { 
-  StyleSheet, Text, View, ScrollView, Pressable, TextInput, RefreshControl 
+  StyleSheet, Text, View, ScrollView, FlatList, Pressable, TextInput, RefreshControl 
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { Header } from '../../components/Header';
@@ -83,32 +83,57 @@ export default function ChecklistScreen() {
     checkIsEmpty: (data) => !data || data.length === 0,
   });
 
-  const activeTaskList = loadedTasks || [];
+  const activeTaskList = useMemo(() => loadedTasks || [], [loadedTasks]);
 
-  const categories: { key: TaskCategory | 'semua'; label: string; icon: string }[] = [
-    { key: 'semua', label: 'Semua Area', icon: 'apps-outline' },
-    { key: 'kamar_mandi', label: 'Kamar Mandi', icon: 'water-outline' },
-    { key: 'dapur', label: 'Dapur', icon: 'restaurant-outline' },
-    { key: 'ruang_tamu', label: 'Ruang Tamu', icon: 'home-outline' },
-    { key: 'sampah', label: 'Sampah', icon: 'trash-outline' },
-    { key: 'halaman', label: 'Halaman', icon: 'leaf-outline' },
-  ];
+  const categories = useMemo<{ key: TaskCategory | 'semua'; label: string; icon: string }[]>(
+    () => [
+      { key: 'semua', label: 'Semua Area', icon: 'apps-outline' },
+      { key: 'kamar_mandi', label: 'Kamar Mandi', icon: 'water-outline' },
+      { key: 'dapur', label: 'Dapur', icon: 'restaurant-outline' },
+      { key: 'ruang_tamu', label: 'Ruang Tamu', icon: 'home-outline' },
+      { key: 'sampah', label: 'Sampah', icon: 'trash-outline' },
+      { key: 'halaman', label: 'Halaman', icon: 'leaf-outline' },
+    ],
+    []
+  );
 
-  // Filter Tasks
-  const filteredTasks = activeTaskList.filter(t => {
-    const matchesSearch = t.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
-                          t.notes?.toLowerCase().includes(searchQuery.toLowerCase());
-    
-    const matchesStatus = statusFilter === 'semua' ? true :
-                          statusFilter === 'completed' ? t.isCompleted : !t.isCompleted;
+  // Memoized Filter Tasks (Task 02 - avoid recalculating on unrelated renders)
+  const filteredTasks = useMemo(() => {
+    const query = searchQuery.toLowerCase();
+    return activeTaskList.filter((t) => {
+      const matchesSearch =
+        t.title.toLowerCase().includes(query) ||
+        t.notes?.toLowerCase().includes(query);
 
-    const matchesCategory = categoryFilter === 'semua' ? true : t.category === categoryFilter;
+      const matchesStatus =
+        statusFilter === 'semua'
+          ? true
+          : statusFilter === 'completed'
+            ? t.isCompleted
+            : !t.isCompleted;
 
-    return matchesSearch && matchesStatus && matchesCategory;
-  });
+      const matchesCategory = categoryFilter === 'semua' ? true : t.category === categoryFilter;
 
-  const completedCount = filteredTasks.filter(t => t.isCompleted).length;
+      return matchesSearch && matchesStatus && matchesCategory;
+    });
+  }, [activeTaskList, categoryFilter, searchQuery, statusFilter]);
+
+  const { pendingTotalCount, completedTotalCount } = useMemo(() => {
+    const done = activeTaskList.filter((t) => t.isCompleted).length;
+    return {
+      completedTotalCount: done,
+      pendingTotalCount: activeTaskList.length - done,
+    };
+  }, [activeTaskList]);
+
+  const completedCount = useMemo(
+    () => filteredTasks.filter((t) => t.isCompleted).length,
+    [filteredTasks]
+  );
   const totalCount = filteredTasks.length;
+
+  const taskKeyExtractor = useCallback((item: Task) => item.id, []);
+  const renderTaskItem = useCallback(({ item }: { item: Task }) => <TaskCard task={item} />, []);
 
   return (
     <View style={styles.container}>
@@ -216,7 +241,7 @@ export default function ChecklistScreen() {
                   style={[styles.statusTab, statusFilter === 'pending' && styles.statusTabActive]}
                 >
                   <Text style={[styles.statusTabText, statusFilter === 'pending' && styles.statusTabTextActive]}>
-                    Belum Selesai ({activeTaskList.filter(t => !t.isCompleted).length})
+                    Belum Selesai ({pendingTotalCount})
                   </Text>
                 </Pressable>
                 <Pressable
@@ -224,7 +249,7 @@ export default function ChecklistScreen() {
                   style={[styles.statusTab, statusFilter === 'completed' && styles.statusTabActive]}
                 >
                   <Text style={[styles.statusTabText, statusFilter === 'completed' && styles.statusTabTextActive]}>
-                    Selesai ({activeTaskList.filter(t => t.isCompleted).length})
+                    Selesai ({completedTotalCount})
                   </Text>
                 </Pressable>
               </View>
@@ -265,7 +290,7 @@ export default function ChecklistScreen() {
                 </Text>
               </View>
 
-              {/* Task Cards List */}
+              {/* Task Cards List (Efficient FlatList Rendering) */}
               {filteredTasks.length === 0 ? (
                 <View style={styles.emptyCard}>
                   <Ionicons name="clipboard-outline" size={48} color={COLORS.textMuted} />
@@ -273,9 +298,16 @@ export default function ChecklistScreen() {
                   <Text style={styles.emptySub}>Coba ganti filter kata kunci atau kata pencarian Anda.</Text>
                 </View>
               ) : (
-                filteredTasks.map(task => (
-                  <TaskCard key={task.id} task={task} />
-                ))
+                <FlatList
+                  data={filteredTasks}
+                  keyExtractor={taskKeyExtractor}
+                  renderItem={renderTaskItem}
+                  scrollEnabled={false}
+                  initialNumToRender={8}
+                  maxToRenderPerBatch={8}
+                  windowSize={5}
+                  removeClippedSubviews
+                />
               )}
             </ApiStateView>
 

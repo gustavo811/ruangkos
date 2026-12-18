@@ -26,7 +26,7 @@ interface UserProfileModalProps {
 export const UserProfileModal: React.FC<UserProfileModalProps> = ({ visible, onClose }) => {
   const router = useRouter();
   const { user, token, decodedToken, logout, quickLogin, updateProfile, refreshSecurityAudit } = useAuth();
-  const { triggerNotification, updateSettings } = useApp();
+  const { triggerNotification, updateSettings, themeColors } = useApp();
 
   const [activeTab, setActiveTab] = useState<'profile' | 'storage' | 'jwt'>('profile');
   const [editName, setEditName] = useState('');
@@ -155,15 +155,20 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({ visible, onC
       onRequestClose={onClose}
     >
       <View style={styles.overlay}>
-        <View style={styles.modalCard}>
+        <View style={[styles.modalCard, { backgroundColor: themeColors.background }]}>
           {/* Header */}
-          <View style={styles.header}>
+          <View
+            style={[
+              styles.header,
+              { backgroundColor: themeColors.surface, borderBottomColor: themeColors.surfaceBorder },
+            ]}
+          >
             <View style={styles.headerLeft}>
               <View style={[styles.avatarBadge, { backgroundColor: user.avatarColor || COLORS.primary }]}>
                 <Text style={styles.avatarText}>{user.name[0]}</Text>
               </View>
               <View>
-                <Text style={styles.userName}>{user.name}</Text>
+                <Text style={[styles.userName, { color: themeColors.text }]}>{user.name}</Text>
                 <View style={styles.roleTag}>
                   <Ionicons
                     name={user.role === 'Ketua Kos' ? 'shield-checkmark' : 'person'}
@@ -176,8 +181,11 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({ visible, onC
               </View>
             </View>
 
-            <Pressable onPress={onClose} style={styles.closeBtn}>
-              <Ionicons name="close" size={22} color={COLORS.textSecondary} />
+            <Pressable
+              onPress={onClose}
+              style={[styles.closeBtn, { backgroundColor: themeColors.surfaceMuted }]}
+            >
+              <Ionicons name="close" size={22} color={themeColors.textSecondary} />
             </Pressable>
           </View>
 

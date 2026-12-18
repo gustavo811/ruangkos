@@ -1,8 +1,9 @@
-import React from 'react';
+import React, { useCallback, useMemo } from 'react';
 import { StyleSheet, Text, View, Pressable } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { Task, TaskCategory } from '../types';
 import { useApp } from '../context/AppContext';
+import { usePerformance } from '../context/PerformanceContext';
 import { COLORS, RADIUS, SHADOWS, SPACING } from '../constants/theme';
 
 interface TaskCardProps {
@@ -10,48 +11,67 @@ interface TaskCardProps {
   onEdit?: (task: Task) => void;
 }
 
-export const TaskCard: React.FC<TaskCardProps> = ({ task, onEdit }) => {
-  const { toggleTaskComplete, deleteTask, roommates } = useApp();
+const getCategoryDetails = (cat: TaskCategory) => {
+  switch (cat) {
+    case 'kamar_mandi':
+      return { name: 'Kamar Mandi', icon: 'water-outline', color: COLORS.catKamarMandi };
+    case 'dapur':
+      return { name: 'Dapur', icon: 'restaurant-outline', color: COLORS.catDapur };
+    case 'ruang_tamu':
+      return { name: 'Ruang Tamu', icon: 'home-outline', color: COLORS.catRuangTamu };
+    case 'sampah':
+      return { name: 'Sampah', icon: 'trash-outline', color: COLORS.catSampah };
+    case 'halaman':
+      return { name: 'Halaman', icon: 'leaf-outline', color: COLORS.catHalaman };
+    default:
+      return { name: 'Lainnya', icon: 'sparkles-outline', color: COLORS.catLainnya };
+  }
+};
 
-  const assignedRoommate = roommates.find(r => r.id === task.assignedRoommateId);
+const getPriorityStyle = (priority: string) => {
+  switch (priority) {
+    case 'Tinggi':
+      return { bg: '#FEE2E2', text: COLORS.danger };
+    case 'Sedang':
+      return { bg: '#FEF3C7', text: COLORS.warning };
+    default:
+      return { bg: '#E0E7FF', text: COLORS.primary };
+  }
+};
 
-  const getCategoryDetails = (cat: TaskCategory) => {
-    switch (cat) {
-      case 'kamar_mandi':
-        return { name: 'Kamar Mandi', icon: 'water-outline', color: COLORS.catKamarMandi };
-      case 'dapur':
-        return { name: 'Dapur', icon: 'restaurant-outline', color: COLORS.catDapur };
-      case 'ruang_tamu':
-        return { name: 'Ruang Tamu', icon: 'home-outline', color: COLORS.catRuangTamu };
-      case 'sampah':
-        return { name: 'Sampah', icon: 'trash-outline', color: COLORS.catSampah };
-      case 'halaman':
-        return { name: 'Halaman', icon: 'leaf-outline', color: COLORS.catHalaman };
-      default:
-        return { name: 'Lainnya', icon: 'sparkles-outline', color: COLORS.catLainnya };
-    }
-  };
+const TaskCardComponent: React.FC<TaskCardProps> = ({ task }) => {
+  const { toggleTaskComplete, deleteTask, roommates, themeColors } = useApp();
+  const { recordRender } = usePerformance();
 
-  const catDetails = getCategoryDetails(task.category);
+  recordRender('TaskCard');
 
-  const getPriorityStyle = (priority: string) => {
-    switch (priority) {
-      case 'Tinggi':
-        return { bg: '#FEE2E2', text: COLORS.danger };
-      case 'Sedang':
-        return { bg: '#FEF3C7', text: COLORS.warning };
-      default:
-        return { bg: '#E0E7FF', text: COLORS.primary };
-    }
-  };
+  const assignedRoommate = useMemo(
+    () => roommates.find((r) => r.id === task.assignedRoommateId),
+    [roommates, task.assignedRoommateId]
+  );
 
-  const priorityStyle = getPriorityStyle(task.priority);
+  const catDetails = useMemo(() => getCategoryDetails(task.category), [task.category]);
+  const priorityStyle = useMemo(() => getPriorityStyle(task.priority), [task.priority]);
+
+  const handleToggle = useCallback(() => {
+    void toggleTaskComplete(task.id);
+  }, [task.id, toggleTaskComplete]);
+
+  const handleDelete = useCallback(() => {
+    void deleteTask(task.id);
+  }, [task.id, deleteTask]);
 
   return (
-    <View style={[styles.container, task.isCompleted && styles.completedContainer]}>
+    <View
+      style={[
+        styles.container,
+        { backgroundColor: themeColors.surface, borderColor: themeColors.surfaceBorder },
+        task.isCompleted && styles.completedContainer,
+      ]}
+    >
       {/* Checkbox Button */}
       <Pressable 
-        onPress={() => toggleTaskComplete(task.id)} 
+        onPress={handleToggle} 
         style={styles.checkTouchable}
         hitSlop={8}
       >
@@ -80,7 +100,13 @@ export const TaskCard: React.FC<TaskCardProps> = ({ task, onEdit }) => {
         </View>
 
         {/* Task Title */}
-        <Text style={[styles.title, task.isCompleted && styles.completedTitle]}>
+        <Text
+          style={[
+            styles.title,
+            { color: themeColors.text },
+            task.isCompleted && styles.completedTitle,
+          ]}
+        >
           {task.title}
         </Text>
 
@@ -93,15 +119,15 @@ export const TaskCard: React.FC<TaskCardProps> = ({ task, onEdit }) => {
                 {(assignedRoommate?.name || 'P')[0]}
               </Text>
             </View>
-            <Text style={styles.personName} numberOfLines={1}>
+            <Text style={[styles.personName, { color: themeColors.textSecondary }]} numberOfLines={1}>
               {assignedRoommate ? assignedRoommate.name : 'Penghuni'}
             </Text>
           </View>
 
           {/* Day & Time */}
-          <View style={styles.timeContainer}>
-            <Ionicons name="time-outline" size={12} color={COLORS.textMuted} style={{ marginRight: 3 }} />
-            <Text style={styles.timeText}>
+          <View style={[styles.timeContainer, { backgroundColor: themeColors.background }]}>
+            <Ionicons name="time-outline" size={12} color={themeColors.textMuted} style={{ marginRight: 3 }} />
+            <Text style={[styles.timeText, { color: themeColors.textSecondary }]}>
               {task.assignedDay} • {task.time}
             </Text>
           </View>
@@ -110,15 +136,17 @@ export const TaskCard: React.FC<TaskCardProps> = ({ task, onEdit }) => {
 
       {/* Delete / Actions */}
       <Pressable 
-        onPress={() => deleteTask(task.id)} 
+        onPress={handleDelete} 
         style={styles.deleteBtn}
         hitSlop={6}
       >
-        <Ionicons name="trash-outline" size={18} color={COLORS.textMuted} />
+        <Ionicons name="trash-outline" size={18} color={themeColors.textMuted} />
       </Pressable>
     </View>
   );
 };
+
+export const TaskCard = React.memo(TaskCardComponent);
 
 const styles = StyleSheet.create({
   container: {

@@ -24,6 +24,13 @@ Membangun aplikasi mobile yang membantu pengguna membuat jadwal kebersihan, memb
 | **Pembagian Tugas** | Menentukan siapa yang bertugas setiap hari & acak rotasi mingguan. |
 | **Riwayat Kebersihan** | Melihat daftar tugas yang sudah selesai dan papan peringkat rajin piket. |
 
+## Performance Optimization & Memory Management (Sprint 11)
+
+Aplikasi mengimplementasikan optimasi performa rendering, manajemen data & gambar, serta pencegahan memory leak untuk alur kerja **RuangKos**:
+1. **Monitor Performance (`PerformanceContext` & `app/performance.tsx`)** — Mengukur FPS real-time (`requestAnimationFrame`), frame time, estimasi beban CPU/JS thread, penggunaan RAM/JS heap, waktu startup, penghitung render komponen (`renderCountsRef`), serta perbandingan snapshot **Baseline vs After Optimization** yang tersimpan di `AsyncStorage`.
+2. **Optimize Rendering & Data/Image** — Penerapan `React.memo`, `useMemo`, dan `useCallback` pada komponen (`TaskCard`, `RoommateCard`, `CleanlinessProgressCard`, `AppContext`), optimasi `FlatList` (`initialNumToRender`, `maxToRenderPerBatch`, `windowSize`, `removeClippedSubviews`) beserta pagination (`ChecklistTab`, `AsyncTodoList`), serta resize & disk/memory caching foto kos menggunakan `expo-image`.
+3. **Prevent Memory Leak & Cleanup** — Pembersihan resource otomatis saat komponen unmount atau selesai digunakan: `clearTimeout` pada `SensorMotionModal`, `AbortController.abort()` pada `AsyncTodoList` & `todoAsyncService`, `cancelAnimationFrame` pada `PerformanceContext`, serta demo tester interaktif timer, fetch, dan listener di layar `/performance`.
+
 ## State Management & App Lifecycle (Sprint 10)
 
 Aplikasi mengimplementasikan pengelolaan state lintas halaman, persistensi, dan respons App Lifecycle:

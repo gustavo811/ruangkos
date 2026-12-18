@@ -1,10 +1,11 @@
 import { Tabs, Redirect } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import { COLORS } from '../../constants/theme';
 import { useAuth } from '../../context/AuthContext';
+import { useApp } from '../../context/AppContext';
 
 export default function TabLayout() {
   const { user, isLoading } = useAuth();
+  const { themeColors } = useApp();
 
   if (!isLoading && !user) {
     return <Redirect href="/(auth)/login" />;
@@ -14,11 +15,11 @@ export default function TabLayout() {
     <Tabs
       screenOptions={{
         headerShown: false,
-        tabBarActiveTintColor: COLORS.primary,
-        tabBarInactiveTintColor: COLORS.textMuted,
+        tabBarActiveTintColor: themeColors.primary,
+        tabBarInactiveTintColor: themeColors.textMuted,
         tabBarStyle: {
-          backgroundColor: COLORS.surface,
-          borderTopColor: COLORS.surfaceBorder,
+          backgroundColor: themeColors.surface,
+          borderTopColor: themeColors.surfaceBorder,
           borderTopWidth: 1,
           height: 62,
           paddingBottom: 8,

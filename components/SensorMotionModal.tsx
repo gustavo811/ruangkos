@@ -43,6 +43,7 @@ export const SensorMotionModal: React.FC<SensorMotionModalProps> = ({
   const THRESHOLD = 1.78;
   const lastShakeTime = useRef<number>(0);
   const subscriptionRef = useRef<any>(null);
+  const shakeResetTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // Task 01: Setup listener Accelerometer saat modal dibuka
   useEffect(() => {
@@ -107,8 +108,11 @@ export const SensorMotionModal: React.FC<SensorMotionModalProps> = ({
               setChosenRoommate(selected.name);
             }
 
-            // Reset status tampilan setelah 1.5 detik
-            setTimeout(() => {
+            // Reset status tampilan setelah 1.5 detik (disimpan di ref agar dibersihkan saat unmount)
+            if (shakeResetTimerRef.current) {
+              clearTimeout(shakeResetTimerRef.current);
+            }
+            shakeResetTimerRef.current = setTimeout(() => {
               if (isMounted) setIsShaking(false);
             }, 1500);
           }
@@ -130,6 +134,10 @@ export const SensorMotionModal: React.FC<SensorMotionModalProps> = ({
       if (subscriptionRef.current) {
         subscriptionRef.current.remove();
         subscriptionRef.current = null;
+      }
+      if (shakeResetTimerRef.current) {
+        clearTimeout(shakeResetTimerRef.current);
+        shakeResetTimerRef.current = null;
       }
     };
   }, [visible, isSensorActive, roommates]);

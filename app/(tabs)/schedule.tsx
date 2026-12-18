@@ -1,4 +1,4 @@
-import React, { useState, useCallback } from 'react';
+import React, { useState, useCallback, useMemo } from 'react';
 import { 
   StyleSheet, Text, View, ScrollView, Pressable, RefreshControl 
 } from 'react-native';
@@ -87,15 +87,26 @@ export default function ScheduleScreen() {
 
   const daysList: DayOfWeek[] = ['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu', 'Minggu'];
 
-  const allTasks = scheduleData?.tasks || contextTasks;
-  const allRoommates = scheduleData?.roommates || contextRoommates;
+  const allTasks = useMemo(
+    () => scheduleData?.tasks || contextTasks,
+    [contextTasks, scheduleData?.tasks]
+  );
+  const allRoommates = useMemo(
+    () => scheduleData?.roommates || contextRoommates,
+    [contextRoommates, scheduleData?.roommates]
+  );
 
   // Tasks for selected day plus 'Setiap Hari'
-  const dayTasks = allTasks.filter(t => t.assignedDay === selectedDay || t.assignedDay === 'Setiap Hari');
+  const dayTasks = useMemo(
+    () => allTasks.filter((t) => t.assignedDay === selectedDay || t.assignedDay === 'Setiap Hari'),
+    [allTasks, selectedDay]
+  );
 
   // Assigned Roommates on selected day
-  const assignedRoommateIds = Array.from(new Set(dayTasks.map(t => t.assignedRoommateId)));
-  const assignedRoommates = allRoommates.filter(r => assignedRoommateIds.includes(r.id));
+  const assignedRoommates = useMemo(() => {
+    const assignedRoommateIds = new Set(dayTasks.map((t) => t.assignedRoommateId));
+    return allRoommates.filter((r) => assignedRoommateIds.has(r.id));
+  }, [allRoommates, dayTasks]);
 
   return (
     <View style={styles.container}>

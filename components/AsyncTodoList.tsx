@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import {
   StyleSheet,
   Text,
@@ -7,7 +7,7 @@ import {
   Pressable,
   ActivityIndicator,
   Alert,
-  ScrollView,
+  FlatList,
   RefreshControl,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
@@ -15,9 +15,82 @@ import * as Haptics from 'expo-haptics';
 import { TodoAsyncService, AsyncTodo } from '../services/todoAsyncService';
 import { COLORS, RADIUS, SHADOWS, SPACING } from '../constants/theme';
 
+interface TodoRowProps {
+  todo: AsyncTodo;
+  isUpdating: boolean;
+  isDeleting: boolean;
+  onToggle: (todo: AsyncTodo) => void;
+  onDelete: (todo: AsyncTodo) => void;
+}
+
+const AsyncTodoRow = React.memo<TodoRowProps>(function AsyncTodoRow({
+  todo,
+  isUpdating,
+  isDeleting,
+  onToggle,
+  onDelete,
+}) {
+  return (
+    <View style={[styles.todoCard, todo.completed && styles.todoCardCompleted]}>
+      <Pressable
+        onPress={() => onToggle(todo)}
+        disabled={isUpdating || isDeleting}
+        style={styles.checkboxTouchable}
+        hitSlop={8}
+      >
+        <View style={[styles.checkbox, todo.completed && styles.checkboxChecked]}>
+          {isUpdating ? (
+            <ActivityIndicator size="small" color={todo.completed ? '#FFFFFF' : COLORS.primary} />
+          ) : todo.completed ? (
+            <Ionicons name="checkmark" size={16} color="#FFFFFF" />
+          ) : null}
+        </View>
+      </Pressable>
+
+      <View style={styles.todoInfo}>
+        <View style={styles.categoryRow}>
+          <View style={styles.categoryBadge}>
+            <Text style={styles.categoryBadgeText}>{todo.category || 'Piket'}</Text>
+          </View>
+          <Text style={styles.apiIdBadge}>ID #{todo.id}</Text>
+          {todo.completed && (
+            <View style={styles.completedBadge}>
+              <Text style={styles.completedBadgeText}>Selesai</Text>
+            </View>
+          )}
+        </View>
+
+        <Text style={[styles.todoTitle, todo.completed && styles.todoTitleCompleted]}>
+          {todo.title}
+        </Text>
+
+        {todo.originalApiTitle && todo.originalApiTitle !== todo.title && (
+          <Text style={styles.originalApiText}>API: {todo.originalApiTitle}</Text>
+        )}
+      </View>
+
+      <Pressable
+        onPress={() => onDelete(todo)}
+        disabled={isUpdating || isDeleting}
+        style={({ pressed }) => [styles.deleteButton, pressed && styles.deleteButtonPressed]}
+        hitSlop={8}
+      >
+        {isDeleting ? (
+          <ActivityIndicator size="small" color={COLORS.danger} />
+        ) : (
+          <Ionicons name="trash-outline" size={18} color={COLORS.danger} />
+        )}
+      </Pressable>
+    </View>
+  );
+});
+
+const PAGE_SIZE = 5;
+
 export const AsyncTodoList: React.FC = () => {
-  // 01 & 02: State untuk data API dan Loading Indicator
+  // 01 & 02: State untuk data API, Pagination, dan Loading Indicator
   const [todos, setTodos] = useState<AsyncTodo[]>([]);
+  const [visibleLimit, setVisibleLimit] = useState<number>(PAGE_SIZE);
   const [loading, setLoading] = useState<boolean>(true);
   const [isRefreshing, setIsRefreshing] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
@@ -30,14 +103,17 @@ export const AsyncTodoList: React.FC = () => {
   const [updatingId, setUpdatingId] = useState<number | null>(null);
   const [deletingId, setDeletingId] = useState<number | null>(null);
 
+  const reloadAbortRef = useRef<AbortController | null>(null);
+
   /**
    * 01. TAMPILKAN DATA API (GET dengan fetch & async/await)
-   * Dipanggil saat komponen dimuat melalui useEffect()
+   * Dipanggil saat komponen dimuat melalui useEffect(), dengan AbortController cleanup.
    */
   useEffect(() => {
     let isMounted = true;
+    const controller = new AbortController();
 
-    TodoAsyncService.getTodos(10)
+    TodoAsyncService.getTodos(10, controller.signal)
       .then((data) => {
         if (isMounted) {
           setTodos(data);
@@ -45,6 +121,7 @@ export const AsyncTodoList: React.FC = () => {
         }
       })
       .catch((err: any) => {
+        if (err?.name === 'AbortError') return;
         if (isMounted) {
           const errorMessage = err?.message || 'Terjadi kesalahan saat menghubungi server REST API.';
           setError(errorMessage);
@@ -59,25 +136,32 @@ export const AsyncTodoList: React.FC = () => {
 
     return () => {
       isMounted = false;
+      controller.abort();
+      reloadAbortRef.current?.abort();
     };
   }, []);
 
   /**
    * 06. REFRESH DATA (Fungsi Reload)
-   * Menyediakan fungsi reload data secara asinkron dari server
    */
-  const handleReload = async () => {
+  const handleReload = useCallback(async () => {
     try {
       Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     } catch {}
+
+    reloadAbortRef.current?.abort();
+    const controller = new AbortController();
+    reloadAbortRef.current = controller;
 
     setLoading(true);
     setError(null);
 
     try {
-      const data = await TodoAsyncService.getTodos(10);
+      const data = await TodoAsyncService.getTodos(10, controller.signal);
       setTodos(data);
+      setVisibleLimit(PAGE_SIZE);
     } catch (err: any) {
+      if (err?.name === 'AbortError') return;
       const errorMessage = err?.message || 'Terjadi kesalahan saat menghubungi server REST API.';
       setError(errorMessage);
       Alert.alert(
@@ -89,7 +173,7 @@ export const AsyncTodoList: React.FC = () => {
       setLoading(false);
       setIsRefreshing(false);
     }
-  };
+  }, []);
 
   /**
    * 03. MENAMBAHKAN TODO (Metode POST)
@@ -131,7 +215,7 @@ export const AsyncTodoList: React.FC = () => {
    * 04. UBAH STATUS TUGAS (Metode PATCH)
    * Toggle centang tugas selesai/belum selesai secara dinamis melalui server
    */
-  const handleToggleTodo = async (todo: AsyncTodo) => {
+  const handleToggleTodo = useCallback(async (todo: AsyncTodo) => {
     const nextCompletedState = !todo.completed;
     setUpdatingId(todo.id);
 
@@ -155,12 +239,12 @@ export const AsyncTodoList: React.FC = () => {
     } finally {
       setUpdatingId(null);
     }
-  };
+  }, []);
 
   /**
    * OPERASI TAMBAHAN: HAPUS TUGAS (Metode DELETE)
    */
-  const handleDeleteTodo = (todo: AsyncTodo) => {
+  const handleDeleteTodo = useCallback((todo: AsyncTodo) => {
     Alert.alert(
       'Hapus Tugas Piket',
       `Hapus tugas "${todo.title}" dari server REST API?`,
@@ -188,9 +272,26 @@ export const AsyncTodoList: React.FC = () => {
         },
       ]
     );
-  };
+  }, []);
 
-  const completedCount = todos.filter((t) => t.completed).length;
+  const completedCount = useMemo(() => todos.filter((t) => t.completed).length, [todos]);
+  const paginatedTodos = useMemo(() => todos.slice(0, visibleLimit), [todos, visibleLimit]);
+  const hasMore = visibleLimit < todos.length;
+
+  const keyExtractor = useCallback((item: AsyncTodo) => String(item.id), []);
+
+  const renderTodoItem = useCallback(
+    ({ item }: { item: AsyncTodo }) => (
+      <AsyncTodoRow
+        todo={item}
+        isUpdating={updatingId === item.id}
+        isDeleting={deletingId === item.id}
+        onToggle={handleToggleTodo}
+        onDelete={handleDeleteTodo}
+      />
+    ),
+    [deletingId, handleDeleteTodo, handleToggleTodo, updatingId]
+  );
 
   return (
     <View style={styles.container}>
@@ -301,109 +402,45 @@ export const AsyncTodoList: React.FC = () => {
           </Pressable>
         </View>
       ) : (
-        // 01 & 04. Daftar Tugas Interaktif dengan Toggle Status (PATCH)
-        <ScrollView
+        // 01 & 04. Daftar Tugas Interaktif via FlatList + Pagination (Efficient List Rendering)
+        <FlatList
+          data={paginatedTodos}
+          keyExtractor={keyExtractor}
+          renderItem={renderTodoItem}
           style={styles.todoListScroll}
           contentContainerStyle={styles.todoListContent}
           showsVerticalScrollIndicator={false}
+          initialNumToRender={5}
+          maxToRenderPerBatch={5}
+          windowSize={5}
+          removeClippedSubviews
           refreshControl={
             <RefreshControl
               refreshing={isRefreshing}
               onRefresh={() => {
                 setIsRefreshing(true);
-                handleReload();
+                void handleReload();
               }}
               colors={[COLORS.primary]}
               tintColor={COLORS.primary}
             />
           }
-        >
-          {todos.map((todo) => {
-            const isUpdating = updatingId === todo.id;
-            const isDeleting = deletingId === todo.id;
-
-            return (
-              <View
-                key={todo.id}
-                style={[
-                  styles.todoCard,
-                  todo.completed && styles.todoCardCompleted,
-                ]}
+          ListFooterComponent={
+            hasMore ? (
+              <Pressable
+                onPress={() => setVisibleLimit((prev) => prev + PAGE_SIZE)}
+                style={styles.loadMoreBtn}
               >
-                {/* 04. Checkbox / Toggle Status (PATCH) */}
-                <Pressable
-                  onPress={() => handleToggleTodo(todo)}
-                  disabled={isUpdating || isDeleting}
-                  style={styles.checkboxTouchable}
-                  hitSlop={8}
-                >
-                  <View
-                    style={[
-                      styles.checkbox,
-                      todo.completed && styles.checkboxChecked,
-                    ]}
-                  >
-                    {isUpdating ? (
-                      <ActivityIndicator size="small" color={todo.completed ? '#FFFFFF' : COLORS.primary} />
-                    ) : todo.completed ? (
-                      <Ionicons name="checkmark" size={16} color="#FFFFFF" />
-                    ) : null}
-                  </View>
-                </Pressable>
-
-                {/* Informasi Tugas */}
-                <View style={styles.todoInfo}>
-                  <View style={styles.categoryRow}>
-                    <View style={styles.categoryBadge}>
-                      <Text style={styles.categoryBadgeText}>{todo.category || 'Piket'}</Text>
-                    </View>
-                    <Text style={styles.apiIdBadge}>ID #{todo.id}</Text>
-                    {todo.completed && (
-                      <View style={styles.completedBadge}>
-                        <Text style={styles.completedBadgeText}>Selesai</Text>
-                      </View>
-                    )}
-                  </View>
-
-                  <Text
-                    style={[
-                      styles.todoTitle,
-                      todo.completed && styles.todoTitleCompleted,
-                    ]}
-                  >
-                    {todo.title}
-                  </Text>
-
-                  {/* Keterangan Asli dari JSONPlaceholder */}
-                  {todo.originalApiTitle && todo.originalApiTitle !== todo.title && (
-                    <Text style={styles.originalApiText}>
-                      API: {todo.originalApiTitle}
-                    </Text>
-                  )}
-                </View>
-
-                {/* Tombol Hapus (DELETE) */}
-                <Pressable
-                  onPress={() => handleDeleteTodo(todo)}
-                  disabled={isUpdating || isDeleting}
-                  style={({ pressed }) => [
-                    styles.deleteButton,
-                    pressed && styles.deleteButtonPressed,
-                  ]}
-                  hitSlop={8}
-                >
-                  {isDeleting ? (
-                    <ActivityIndicator size="small" color={COLORS.danger} />
-                  ) : (
-                    <Ionicons name="trash-outline" size={18} color={COLORS.danger} />
-                  )}
-                </Pressable>
-              </View>
-            );
-          })}
-
-          <View style={{ height: 20 }} />
-        </ScrollView>
+                <Ionicons name="chevron-down-circle-outline" size={16} color={COLORS.primary} style={{ marginRight: 6 }} />
+                <Text style={styles.loadMoreText}>
+                  Muat Lebih Banyak ({todos.length - paginatedTodos.length} lagi)
+                </Text>
+              </Pressable>
+            ) : (
+              <View style={{ height: 20 }} />
+            )
+          }
+        />
       )}
     </View>
   );
@@ -722,5 +759,22 @@ const styles = StyleSheet.create({
   },
   deleteButtonPressed: {
     backgroundColor: '#FEE2E2',
+  },
+  loadMoreBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#EEF2FF',
+    borderRadius: RADIUS.md,
+    paddingVertical: 11,
+    marginTop: 6,
+    marginBottom: 20,
+    borderWidth: 1,
+    borderColor: '#C7D2FE',
+  },
+  loadMoreText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: COLORS.primary,
   },
 });

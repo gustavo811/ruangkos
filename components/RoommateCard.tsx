@@ -1,8 +1,10 @@
-import React from 'react';
+import React, { useMemo } from 'react';
 import { StyleSheet, Text, View, Pressable } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { Roommate } from '../types';
 import { useAuth } from '../context/AuthContext';
+import { useApp } from '../context/AppContext';
+import { usePerformance } from '../context/PerformanceContext';
 import { COLORS, RADIUS, SHADOWS, SPACING } from '../constants/theme';
 
 interface RoommateCardProps {
@@ -11,21 +13,35 @@ interface RoommateCardProps {
   onDelete?: (id: string) => void;
 }
 
-export const RoommateCard: React.FC<RoommateCardProps> = ({ roommate, rank, onDelete }) => {
+const getRankBadge = (r?: number) => {
+  if (r === 1) return { label: '🏆 #1 Master Kos', bg: '#FEF3C7', color: '#D97706' };
+  if (r === 2) return { label: '🥈 #2 Rajin', bg: '#F1F5F9', color: '#475569' };
+  if (r === 3) return { label: '🥉 #3 Telaten', bg: '#FFEDD5', color: '#C2410C' };
+  return null;
+};
+
+const RoommateCardComponent: React.FC<RoommateCardProps> = ({ roommate, rank, onDelete }) => {
   const { user } = useAuth();
-  const isMe = user?.name?.toLowerCase() === roommate.name.toLowerCase();
+  const { themeColors } = useApp();
+  const { recordRender } = usePerformance();
 
-  const getRankBadge = (r?: number) => {
-    if (r === 1) return { label: '🏆 #1 Master Kos', bg: '#FEF3C7', color: '#D97706' };
-    if (r === 2) return { label: '🥈 #2 Rajin', bg: '#F1F5F9', color: '#475569' };
-    if (r === 3) return { label: '🥉 #3 Telaten', bg: '#FFEDD5', color: '#C2410C' };
-    return null;
-  };
+  recordRender('RoommateCard');
 
-  const rankInfo = getRankBadge(rank);
+  const isMe = useMemo(
+    () => user?.name?.toLowerCase() === roommate.name.toLowerCase(),
+    [roommate.name, user?.name]
+  );
+
+  const rankInfo = useMemo(() => getRankBadge(rank), [rank]);
 
   return (
-    <View style={[styles.card, isMe && styles.cardMe]}>
+    <View
+      style={[
+        styles.card,
+        { backgroundColor: themeColors.surface, borderColor: themeColors.surfaceBorder },
+        isMe && styles.cardMe,
+      ]}
+    >
       {/* Left Avatar */}
       <View style={[styles.avatarCircle, { backgroundColor: roommate.avatarColor }]}>
         <Text style={styles.avatarText}>{roommate.name[0]}</Text>
@@ -34,7 +50,7 @@ export const RoommateCard: React.FC<RoommateCardProps> = ({ roommate, rank, onDe
       {/* Middle Content */}
       <View style={styles.infoContainer}>
         <View style={styles.nameRow}>
-          <Text style={styles.name}>{roommate.name}</Text>
+          <Text style={[styles.name, { color: themeColors.text }]}>{roommate.name}</Text>
           {isMe && (
             <View style={styles.meBadge}>
               <Text style={styles.meText}>Kamu</Text>
@@ -47,7 +63,7 @@ export const RoommateCard: React.FC<RoommateCardProps> = ({ roommate, rank, onDe
           )}
         </View>
 
-        <Text style={styles.subText}>
+        <Text style={[styles.subText, { color: themeColors.textSecondary }]}>
           {roommate.tasksCompletedCount} Tugas Selesai
         </Text>
 
@@ -61,9 +77,9 @@ export const RoommateCard: React.FC<RoommateCardProps> = ({ roommate, rank, onDe
       </View>
 
       {/* Right Score */}
-      <View style={styles.scoreContainer}>
+      <View style={[styles.scoreContainer, { borderLeftColor: themeColors.surfaceMuted }]}>
         <Text style={styles.scoreNumber}>{roommate.score}</Text>
-        <Text style={styles.scoreLabel}>Poin</Text>
+        <Text style={[styles.scoreLabel, { color: themeColors.textMuted }]}>Poin</Text>
       </View>
 
       {onDelete && roommate.role !== 'Ketua Kos' && (
@@ -72,12 +88,14 @@ export const RoommateCard: React.FC<RoommateCardProps> = ({ roommate, rank, onDe
           style={styles.deleteBtn}
           hitSlop={6}
         >
-          <Ionicons name="trash-outline" size={16} color={COLORS.textMuted} />
+          <Ionicons name="trash-outline" size={16} color={themeColors.textMuted} />
         </Pressable>
       )}
     </View>
   );
 };
+
+export const RoommateCard = React.memo(RoommateCardComponent);
 
 const styles = StyleSheet.create({
   card: {

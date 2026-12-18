@@ -1,4 +1,4 @@
-import React, { useState, useCallback } from 'react';
+import React, { useState, useCallback, useMemo } from 'react';
 import { 
   StyleSheet, Text, View, ScrollView, Pressable, RefreshControl 
 } from 'react-native';
@@ -79,10 +79,16 @@ export default function RoommatesScreen() {
     checkIsEmpty: (data) => !data || data.length === 0,
   });
 
-  const activeRoommates = fetchedRoommates || contextRoommates;
+  const activeRoommates = useMemo(
+    () => fetchedRoommates || contextRoommates,
+    [contextRoommates, fetchedRoommates]
+  );
 
-  // Sort roommates by score (leaderboard)
-  const sortedRoommates = [...activeRoommates].sort((a, b) => b.score - a.score);
+  // Sort roommates by score (leaderboard) - memoized
+  const sortedRoommates = useMemo(
+    () => [...activeRoommates].sort((a, b) => b.score - a.score),
+    [activeRoommates]
+  );
   const topWinner = sortedRoommates[0];
 
   return (

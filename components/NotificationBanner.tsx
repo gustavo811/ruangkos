@@ -22,8 +22,10 @@ export const NotificationBanner: React.FC = () => {
     });
   }, [slideAnim, dismissNotification]);
 
+  const isVisible = Boolean(activeNotification?.visible);
+
   useEffect(() => {
-    if (activeNotification && activeNotification.visible) {
+    if (isVisible) {
       Animated.spring(slideAnim, {
         toValue: 0,
         useNativeDriver: true,
@@ -36,10 +38,14 @@ export const NotificationBanner: React.FC = () => {
       }, 4500);
 
       return () => clearTimeout(timer);
-    } else {
-      hideBanner();
     }
-  }, [activeNotification, hideBanner, slideAnim]);
+
+    Animated.timing(slideAnim, {
+      toValue: -120,
+      duration: 200,
+      useNativeDriver: true,
+    }).start();
+  }, [isVisible, hideBanner, slideAnim]);
 
   if (!activeNotification || !activeNotification.visible) return null;
 
