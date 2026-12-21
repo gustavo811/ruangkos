@@ -8,7 +8,11 @@
     "android": "expo start --android",
     "ios": "expo start --ios",
     "web": "expo start --web",
-    "lint": "expo lint"
+    "lint": "expo lint",
+    "typecheck": "tsc --noEmit",
+    "build:android:preview": "npx eas-cli build --platform android --profile preview",
+    "build:android:prod": "npx eas-cli build --platform android --profile production",
+    "build:ios:prod": "npx eas-cli build --platform ios --profile production"
   },
   "dependencies": {
     "@expo/vector-icons": "^15.0.3",

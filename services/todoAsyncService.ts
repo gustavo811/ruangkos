@@ -1,8 +1,17 @@
 /**
- * RuangKos - Async Todo REST API Service (Week 8)
+ * RuangKos - Async Todo REST API Service (Week 8 & Week 14 Production Hardening)
  * Mengimplementasikan operasi asinkron penuh (GET, POST, PATCH, DELETE)
- * Menggunakan host https://jsonplaceholder.typicode.com sesuai penugasan praktik.
+ * dengan timeout guard, response validation, dan controlled diagnostic logging.
  */
+
+import { APP_CONFIG } from '../config/env';
+import { AppLogger } from '../utils/logger';
+import {
+  ApiFailureError,
+  InvalidResponseError,
+  NetworkTimeoutError,
+  validateTodoListResponse,
+} from '../utils/errorHandler';
 
 export interface AsyncTodo {
   id: number;
@@ -14,7 +23,7 @@ export interface AsyncTodo {
   createdAt?: string;
 }
 
-const API_BASE_URL = 'https://jsonplaceholder.typicode.com/todos';
+const API_BASE_URL = APP_CONFIG.todosApiUrl;
 
 // Pemetaan judul tugas kebersihan kos agar sesuai dengan tema RuangKos
 export const RUANGKOS_THEMED_TASKS: Record<number, { title: string; category: string }> = {
@@ -30,27 +39,83 @@ export const RUANGKOS_THEMED_TASKS: Record<number, { title: string; category: st
   10: { title: 'Periksa gembok pagar kos & lampu teras luar', category: 'Keamanan' },
 };
 
+async function fetchWithTimeout(
+  url: string,
+  options: RequestInit = {},
+  externalSignal?: AbortSignal
+): Promise<Response> {
+  const controller = new AbortController();
+  let timedOut = false;
+
+  const onExternalAbort = () => controller.abort();
+  if (externalSignal) {
+    if (externalSignal.aborted) {
+      controller.abort();
+    } else {
+      externalSignal.addEventListener('abort', onExternalAbort, { once: true });
+    }
+  }
+
+  const timeoutId = setTimeout(() => {
+    timedOut = true;
+    controller.abort();
+  }, APP_CONFIG.requestTimeoutMs);
+
+  try {
+    const response = await fetch(url, {
+      ...options,
+      signal: controller.signal,
+    });
+    if (!response.ok) {
+      throw new ApiFailureError(response.status);
+    }
+    return response;
+  } catch (err) {
+    if (timedOut) {
+      throw new NetworkTimeoutError();
+    }
+    if (err instanceof Error && err.name === 'AbortError') {
+      throw err;
+    }
+    if (err instanceof ApiFailureError || err instanceof InvalidResponseError) {
+      throw err;
+    }
+    throw new NetworkTimeoutError();
+  } finally {
+    clearTimeout(timeoutId);
+    if (externalSignal) {
+      externalSignal.removeEventListener('abort', onExternalAbort);
+    }
+  }
+}
+
 export const TodoAsyncService = {
   /**
    * 01. TAMPILKAN DATA API (GET /todos?_limit=10)
-   * Mengambil daftar tugas dari REST API secara asinkron menggunakan fetch & async/await.
+   * Mengambil daftar tugas dari REST API secara asinkron dengan timeout & schema validation.
    */
   async getTodos(limit = 10, signal?: AbortSignal): Promise<AsyncTodo[]> {
-    console.log(`[REST API GET] Fetching ${API_BASE_URL}?_limit=${limit}...`);
-    const response = await fetch(`${API_BASE_URL}?_limit=${limit}`, {
-      method: 'GET',
-      headers: {
-        Accept: 'application/json',
+    AppLogger.debug('TodoAsyncService', `GET ${API_BASE_URL}?_limit=${limit}`);
+    const response = await fetchWithTimeout(
+      `${API_BASE_URL}?_limit=${limit}`,
+      {
+        method: 'GET',
+        headers: {
+          Accept: 'application/json',
+        },
       },
-      signal,
-    });
+      signal
+    );
 
-    if (!response.ok) {
-      throw new Error(`Gagal memuat tugas dari server: HTTP ${response.status} ${response.statusText}`);
+    let json: unknown;
+    try {
+      json = await response.json();
+    } catch {
+      throw new InvalidResponseError();
     }
 
-    const rawData: Array<{ userId: number; id: number; title: string; completed: boolean }> = await response.json();
-    console.log(`[REST API GET] Berhasil menerima ${rawData.length} data todo dari server.`);
+    const rawData = validateTodoListResponse(json);
+    AppLogger.debug('TodoAsyncService', `Menerima ${rawData.length} item todo tervalidasi.`);
 
     return rawData.map((item) => {
       const themed = RUANGKOS_THEMED_TASKS[item.id];
@@ -71,14 +136,14 @@ export const TodoAsyncService = {
    * Mengirim data tugas kebersihan baru ke REST API melalui metode POST.
    */
   async createTodo(title: string, category = 'Tugas Baru'): Promise<AsyncTodo> {
-    console.log(`[REST API POST] Menambahkan todo baru: "${title}" ke ${API_BASE_URL}...`);
+    AppLogger.debug('TodoAsyncService', `POST todo baru "${title}"`);
     const payload = {
       title,
       completed: false,
       userId: 1,
     };
 
-    const response = await fetch(API_BASE_URL, {
+    const response = await fetchWithTimeout(API_BASE_URL, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -87,15 +152,17 @@ export const TodoAsyncService = {
       body: JSON.stringify(payload),
     });
 
-    if (!response.ok) {
-      throw new Error(`Gagal menambahkan tugas ke server: HTTP ${response.status} ${response.statusText}`);
+    let data: { id?: unknown };
+    try {
+      data = await response.json();
+    } catch {
+      throw new InvalidResponseError();
     }
 
-    const data = await response.json();
-    console.log(`[REST API POST] Berhasil dibuat dengan id: ${data.id} (HTTP ${response.status})`);
+    AppLogger.debug('TodoAsyncService', `POST berhasil (HTTP ${response.status})`);
 
     return {
-      id: data.id || Date.now(),
+      id: typeof data?.id === 'number' ? data.id : Date.now(),
       userId: 1,
       title,
       originalApiTitle: title,
@@ -111,9 +178,9 @@ export const TodoAsyncService = {
    */
   async updateTodoStatus(id: number, completed: boolean): Promise<boolean> {
     const url = `${API_BASE_URL}/${id}`;
-    console.log(`[REST API PATCH] Memperbarui status todo #${id} menjadi ${completed} di ${url}...`);
+    AppLogger.debug('TodoAsyncService', `PATCH todo #${id} -> ${completed}`);
 
-    const response = await fetch(url, {
+    const response = await fetchWithTimeout(url, {
       method: 'PATCH',
       headers: {
         'Content-Type': 'application/json',
@@ -122,12 +189,7 @@ export const TodoAsyncService = {
       body: JSON.stringify({ completed }),
     });
 
-    if (!response.ok) {
-      throw new Error(`Gagal memperbarui status di server: HTTP ${response.status} ${response.statusText}`);
-    }
-
-    const result = await response.json();
-    console.log(`[REST API PATCH] Berhasil memperbarui todo #${id} (HTTP ${response.status})`, result);
+    await response.json().catch(() => ({}));
     return true;
   },
 
@@ -137,21 +199,15 @@ export const TodoAsyncService = {
    */
   async deleteTodo(id: number): Promise<boolean> {
     const url = `${API_BASE_URL}/${id}`;
-    console.log(`[REST API DELETE] Menghapus todo #${id} di ${url}...`);
+    AppLogger.debug('TodoAsyncService', `DELETE todo #${id}`);
 
-    const response = await fetch(url, {
+    await fetchWithTimeout(url, {
       method: 'DELETE',
       headers: {
         Accept: 'application/json',
       },
     });
 
-    if (!response.ok) {
-      throw new Error(`Gagal menghapus tugas dari server: HTTP ${response.status} ${response.statusText}`);
-    }
-
-    console.log(`[REST API DELETE] Berhasil menghapus todo #${id} (HTTP ${response.status})`);
     return true;
   },
 };
-

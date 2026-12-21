@@ -1,16 +1,23 @@
 {
   "expo": {
-    "name": "ruangkos",
+    "name": "RuangKos",
     "slug": "ruangkos",
     "version": "1.0.0",
-    "orientation": "portrait",
+    "orientation": "default",
     "icon": "./assets/images/icon.png",
     "scheme": "ruangkos",
     "userInterfaceStyle": "automatic",
     "ios": {
-      "supportsTablet": true
+      "supportsTablet": true,
+      "bundleIdentifier": "com.ruangkos.app",
+      "buildNumber": "1",
+      "infoPlist": {
+        "NSMotionUsageDescription": "RuangKos menggunakan sensor akselerometer untuk mendeteksi guncangan pengingat piket kos."
+      }
     },
     "android": {
+      "package": "com.ruangkos.app",
+      "versionCode": 1,
       "adaptiveIcon": {
         "backgroundColor": "#E6F4FE",
         "foregroundImage": "./assets/images/android-icon-foreground.png",

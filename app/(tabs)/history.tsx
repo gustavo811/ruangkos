@@ -426,6 +426,28 @@ export default function HistoryScreen() {
             <Ionicons name="chevron-forward" size={18} color={themeColors.textMuted} />
           </Pressable>
 
+          {/* Production Readiness & Release Build Link (Sprint 12) */}
+          <Pressable
+            onPress={() => router.push('/release-readiness' as any)}
+            style={({ pressed }) => [
+              styles.settingRow,
+              styles.settingBorder,
+              { borderTopColor: themeColors.surfaceBorder },
+              pressed && styles.pressed,
+            ]}
+          >
+            <View style={styles.settingLeft}>
+              <Ionicons name="rocket-outline" size={20} color="#087CC5" style={{ marginRight: 10 }} />
+              <View>
+                <Text style={[styles.settingTitle, { color: themeColors.text }]}>Kesiapan Rilis & Build (Sprint 12)</Text>
+                <Text style={[styles.settingSub, { color: themeColors.textMuted }]}>
+                  Env & Security Audit • ErrorBoundary • EAS Build & Final QA
+                </Text>
+              </View>
+            </View>
+            <Ionicons name="chevron-forward" size={18} color={themeColors.textMuted} />
+          </Pressable>
+
           {/* Reset Button */}
           <Pressable 
             onPress={handleResetData}

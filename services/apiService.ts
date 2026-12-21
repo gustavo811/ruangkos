@@ -13,6 +13,8 @@ import { generateUserJwt, verifyJwt, createBearerAuthHeader, decodeJwt } from '.
 import { LocalStorage, SecureStorage, STORAGE_KEYS } from './storageService';
 import { INITIAL_ROOMMATES, INITIAL_TASKS, INITIAL_HISTORY } from '../constants/initialData';
 import { sendViaExpoPushApi } from './notificationService';
+import { APP_CONFIG } from '../config/env';
+import { maskSensitiveValue } from '../utils/logger';
 
 /**
  * RuangKos Centralized API Service
@@ -25,7 +27,7 @@ import { sendViaExpoPushApi } from './notificationService';
  * 5. POST /api/v1/auth/logout     -> Protected Logout Endpoint (Requires Authorization: Bearer <token> & revokes session)
  */
 
-const API_BASE_URL = 'https://api.ruangkos.id/api/v1';
+const API_BASE_URL = APP_CONFIG.apiBaseUrl;
 
 // In-memory request log for real-time audit & UI inspection
 let apiLogs: ApiLogItem[] = [];
@@ -75,10 +77,10 @@ function recordLog(
     method,
     endpoint,
     authHeaderSent: !!authHeader,
-    tokenSnippet: authHeader ? `${authHeader.substring(0, 22)}...` : undefined,
+    tokenSnippet: authHeader ? maskSensitiveValue(authHeader).slice(0, 28) : undefined,
     statusCode,
     statusText,
-    details,
+    details: maskSensitiveValue(details),
   };
 
   // Keep latest 30 logs

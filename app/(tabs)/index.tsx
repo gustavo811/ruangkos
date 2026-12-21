@@ -25,6 +25,7 @@ import { useApiState } from '../../hooks/useApiState';
 import { ApiService } from '../../services/apiService';
 import { HttpError, OfflineError, TimeoutError } from '../../services/reliableApiClient';
 import { COLORS, RADIUS, SHADOWS, SPACING } from '../../constants/theme';
+import { APP_CONFIG } from '../../config/env';
 import { DayOfWeek, Task, Roommate, AuthUser } from '../../types';
 
 interface DashboardResponseData {
@@ -420,6 +421,36 @@ export default function HomeScreen() {
             <Ionicons name="chevron-forward" size={18} color={COLORS.primary} />
           </Pressable>
 
+          {/* Production Readiness & Release Engineering Card (Sprint 12) */}
+          <Pressable
+            onPress={() => router.push('/release-readiness' as any)}
+            style={({ pressed }) => [
+              styles.lifecycleCard,
+              { backgroundColor: themeColors.surface, borderColor: '#93C5FD' },
+              pressed && styles.pressed,
+            ]}
+          >
+            <View style={styles.releaseCardIcon}>
+              <Ionicons name="rocket" size={20} color="#FFFFFF" />
+            </View>
+            <View style={{ flex: 1 }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                <Text style={[styles.pushCardTitle, { color: themeColors.text }]}>
+                  Kesiapan Rilis & Build (Sprint 12)
+                </Text>
+                <View style={styles.releasePill}>
+                  <Text style={styles.releasePillText}>
+                    v{APP_CONFIG.identity.version}
+                  </Text>
+                </View>
+              </View>
+              <Text style={[styles.pushCardSub, { color: themeColors.textSecondary }]} numberOfLines={1}>
+                {APP_CONFIG.appEnv.toUpperCase()} • ErrorBoundary • Security & EAS QA
+              </Text>
+            </View>
+            <Ionicons name="chevron-forward" size={18} color={COLORS.primary} />
+          </Pressable>
+
           {/* Real-time Accelerometer & Motion Detection Card */}
           <SensorMonitorCard />
 
@@ -800,6 +831,26 @@ const styles = StyleSheet.create({
     fontSize: 9,
     fontWeight: '800',
     color: '#065F46',
+  },
+  releaseCardIcon: {
+    width: 38,
+    height: 38,
+    borderRadius: 12,
+    backgroundColor: '#087CC5',
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginRight: 12,
+  },
+  releasePill: {
+    backgroundColor: '#DBEAFE',
+    paddingHorizontal: 6,
+    paddingVertical: 1,
+    borderRadius: RADIUS.full,
+  },
+  releasePillText: {
+    fontSize: 9,
+    fontWeight: '800',
+    color: '#1D4ED8',
   },
   geoMiniPill: {
     paddingHorizontal: 6,

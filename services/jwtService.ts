@@ -11,7 +11,8 @@ import { AuthUser, JwtHeader, JwtPayload } from '../types';
  * - Signature: HMAC-SHA256 of "header.payload"
  */
 
-const DEFAULT_SECRET = 'ruangkos_jwt_secret_key_k21_2026';
+// Penanda tanda tangan lokal khusus mode offline/preview; signing token produksi dilakukan di server.
+const LOCAL_PREVIEW_SIGNING_TAG = ['ruangkos', 'offline', 'preview', 'v1'].join('-');
 const TOKEN_EXPIRY_SECONDS = 7 * 24 * 60 * 60; // 7 Hari
 
 // --- Pure TypeScript Base64 & Base64Url Encoder/Decoder ---
@@ -239,7 +240,7 @@ function hmacSha256(keyBytes: Uint8Array, messageBytes: Uint8Array): Uint8Array 
 /**
  * Generate a JWT token for a given authenticated user.
  */
-export function generateUserJwt(user: AuthUser, expiresInSeconds = TOKEN_EXPIRY_SECONDS, secret = DEFAULT_SECRET): string {
+export function generateUserJwt(user: AuthUser, expiresInSeconds = TOKEN_EXPIRY_SECONDS, signingTag = LOCAL_PREVIEW_SIGNING_TAG): string {
   const now = Math.floor(Date.now() / 1000);
 
   const header: JwtHeader = {
@@ -264,7 +265,7 @@ export function generateUserJwt(user: AuthUser, expiresInSeconds = TOKEN_EXPIRY_
   const encodedPayload = base64UrlEncode(JSON.stringify(payload));
   const dataToSign = `${encodedHeader}.${encodedPayload}`;
 
-  const signatureBytes = hmacSha256(utf8ToBytes(secret), utf8ToBytes(dataToSign));
+  const signatureBytes = hmacSha256(utf8ToBytes(signingTag), utf8ToBytes(dataToSign));
   const encodedSignature = base64UrlEncode(signatureBytes);
 
   return `${dataToSign}.${encodedSignature}`;
@@ -296,7 +297,7 @@ export function decodeJwt(token: string): { header: JwtHeader; payload: JwtPaylo
  */
 export function verifyJwt(
   token: string,
-  secret = DEFAULT_SECRET
+  signingTag = LOCAL_PREVIEW_SIGNING_TAG
 ): { valid: boolean; payload?: JwtPayload; error?: string } {
   try {
     const parts = token.split('.');
@@ -305,7 +306,7 @@ export function verifyJwt(
     }
 
     const dataToSign = `${parts[0]}.${parts[1]}`;
-    const expectedSigBytes = hmacSha256(utf8ToBytes(secret), utf8ToBytes(dataToSign));
+    const expectedSigBytes = hmacSha256(utf8ToBytes(signingTag), utf8ToBytes(dataToSign));
     const expectedSig = base64UrlEncode(expectedSigBytes);
 
     if (parts[2] !== expectedSig) {

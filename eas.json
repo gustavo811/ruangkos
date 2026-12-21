@@ -1,0 +1,44 @@
+{
+  "cli": {
+    "version": ">= 12.0.0",
+    "appVersionSource": "local"
+  },
+  "build": {
+    "development": {
+      "developmentClient": true,
+      "distribution": "internal",
+      "env": {
+        "EXPO_PUBLIC_APP_ENV": "development",
+        "EXPO_PUBLIC_API_URL": "https://dev-api.ruangkos.id/api/v1",
+        "EXPO_PUBLIC_TODOS_API_URL": "https://jsonplaceholder.typicode.com/todos",
+        "EXPO_PUBLIC_DEBUG_MODE": "true"
+      }
+    },
+    "preview": {
+      "distribution": "internal",
+      "android": {
+        "buildType": "apk"
+      },
+      "env": {
+        "EXPO_PUBLIC_APP_ENV": "preview",
+        "EXPO_PUBLIC_API_URL": "https://staging-api.ruangkos.id/api/v1",
+        "EXPO_PUBLIC_TODOS_API_URL": "https://jsonplaceholder.typicode.com/todos",
+        "EXPO_PUBLIC_DEBUG_MODE": "false"
+      }
+    },
+    "production": {
+      "android": {
+        "buildType": "app-bundle"
+      },
+      "env": {
+        "EXPO_PUBLIC_APP_ENV": "production",
+        "EXPO_PUBLIC_API_URL": "https://api.ruangkos.id/api/v1",
+        "EXPO_PUBLIC_TODOS_API_URL": "https://jsonplaceholder.typicode.com/todos",
+        "EXPO_PUBLIC_DEBUG_MODE": "false"
+      }
+    }
+  },
+  "submit": {
+    "production": {}
+  }
+}

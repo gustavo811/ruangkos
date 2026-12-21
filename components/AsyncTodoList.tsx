@@ -14,6 +14,8 @@ import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import { TodoAsyncService, AsyncTodo } from '../services/todoAsyncService';
 import { COLORS, RADIUS, SHADOWS, SPACING } from '../constants/theme';
+import { classifyAppError } from '../utils/errorHandler';
+import { APP_CONFIG } from '../config/env';
 
 interface TodoRowProps {
   todo: AsyncTodo;
@@ -120,15 +122,15 @@ export const AsyncTodoList: React.FC = () => {
           setLoading(false);
         }
       })
-      .catch((err: any) => {
-        if (err?.name === 'AbortError') return;
+      .catch((err: unknown) => {
+        if (err instanceof Error && err.name === 'AbortError') return;
         if (isMounted) {
-          const errorMessage = err?.message || 'Terjadi kesalahan saat menghubungi server REST API.';
-          setError(errorMessage);
+          const handled = classifyAppError(err, 'AsyncTodoList:Load');
+          setError(handled.userMessage);
           setLoading(false);
           Alert.alert(
-            'Gagal Memuat Data',
-            `${errorMessage}\n\nPastikan koneksi internet aktif. Silakan tekan tombol Reload API untuk mencoba kembali.`,
+            handled.userTitle,
+            `${handled.userMessage}\n\nKode: ${handled.code}`,
             [{ text: 'OK' }]
           );
         }
@@ -160,15 +162,11 @@ export const AsyncTodoList: React.FC = () => {
       const data = await TodoAsyncService.getTodos(10, controller.signal);
       setTodos(data);
       setVisibleLimit(PAGE_SIZE);
-    } catch (err: any) {
-      if (err?.name === 'AbortError') return;
-      const errorMessage = err?.message || 'Terjadi kesalahan saat menghubungi server REST API.';
-      setError(errorMessage);
-      Alert.alert(
-        'Gagal Memuat Data',
-        `${errorMessage}\n\nPastikan koneksi internet aktif. Silakan tekan tombol Reload API untuk mencoba kembali.`,
-        [{ text: 'OK' }]
-      );
+    } catch (err: unknown) {
+      if (err instanceof Error && err.name === 'AbortError') return;
+      const handled = classifyAppError(err, 'AsyncTodoList:Reload');
+      setError(handled.userMessage);
+      Alert.alert(handled.userTitle, `${handled.userMessage}\n\nKode: ${handled.code}`, [{ text: 'OK' }]);
     } finally {
       setLoading(false);
       setIsRefreshing(false);
@@ -203,9 +201,9 @@ export const AsyncTodoList: React.FC = () => {
         'Tugas Berhasil Ditambahkan! 🧹',
         `Tugas "${createdTodo.title}" berhasil disimpan ke server melalui HTTP POST (Status: 201 Created).`
       );
-    } catch (err: any) {
-      // 05. Error handling
-      Alert.alert('Gagal Menambah Tugas', err?.message || 'Gagal mengirim data tugas ke REST API.');
+    } catch (err: unknown) {
+      const handled = classifyAppError(err, 'AsyncTodoList:Create');
+      Alert.alert(handled.userTitle, handled.userMessage);
     } finally {
       setIsSubmitting(false);
     }
@@ -233,9 +231,9 @@ export const AsyncTodoList: React.FC = () => {
           item.id === todo.id ? { ...item, completed: nextCompletedState } : item
         )
       );
-    } catch (err: any) {
-      // 05. Error handling
-      Alert.alert('Gagal Mengubah Status', err?.message || 'Gagal memperbarui status ke server via PATCH.');
+    } catch (err: unknown) {
+      const handled = classifyAppError(err, 'AsyncTodoList:Patch');
+      Alert.alert(handled.userTitle, handled.userMessage);
     } finally {
       setUpdatingId(null);
     }
@@ -263,8 +261,9 @@ export const AsyncTodoList: React.FC = () => {
               try {
                 Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
               } catch {}
-            } catch (err: any) {
-              Alert.alert('Gagal Menghapus', err?.message || 'Gagal menghapus tugas dari server.');
+            } catch (err: unknown) {
+              const handled = classifyAppError(err, 'AsyncTodoList:Delete');
+              Alert.alert(handled.userTitle, handled.userMessage);
             } finally {
               setDeletingId(null);
             }
@@ -302,7 +301,7 @@ export const AsyncTodoList: React.FC = () => {
           <Text style={styles.apiBadgeText}>REST API Async • Week 8</Text>
         </View>
         <Text style={styles.apiUrlText}>
-          Host: <Text style={styles.apiUrlBold}>https://jsonplaceholder.typicode.com/todos</Text>
+          Host ({APP_CONFIG.appEnv}): <Text style={styles.apiUrlBold}>{APP_CONFIG.todosApiUrl}</Text>
         </Text>
         <Text style={styles.apiSubtitle}>
           Mendukung penuh operasi asinkron: GET, POST, PATCH & DELETE

@@ -24,6 +24,21 @@ Membangun aplikasi mobile yang membantu pengguna membuat jadwal kebersihan, memb
 | **Pembagian Tugas** | Menentukan siapa yang bertugas setiap hari & acak rotasi mingguan. |
 | **Riwayat Kebersihan** | Melihat daftar tugas yang sudah selesai dan papan peringkat rajin piket. |
 
+## Production Readiness & Release Engineering (Sprint 12)
+
+Aplikasi menyiapkan kandidat rilis produksi **RuangKos** (`com.ruangkos.app`, `v1.0.0`) dengan standar rekayasa rilis:
+1. **Responsive UI & Safe Area (`utils/responsive.ts` & `app/(tabs)/_layout.tsx`)** — Mendukung orientasi portrait/landscape, breakpoint smartphone hingga tablet, serta penyesuaian safe area bottom tab bar.
+2. **Error Handling & Stability (`utils/errorHandler.ts` & `components/ErrorBoundary.tsx`)** — Klasifikasi defensif (*Detect → Classify → Inform User → Recover*) untuk skenario *Network Timeout*, *API Failure*, *Invalid Response*, serta root `ErrorBoundary` untuk *Unexpected State*.
+3. **Environment Separation & Security Audit (`config/env.ts`, `.env.example`, `utils/logger.ts`)** — Pemisahan konfigurasi `development`, `preview`, dan `production`, controlled diagnostic logging dengan masking token otomatis (`Bearer [REDACTED_JWT]`, `ExponentPushToken[***MASKED***]`), serta tanpa secret tertanam di source code.
+4. **EAS Build, App Identity & Final QA (`app.json`, `eas.json`, `app/release-readiness.tsx`)** — Profil build `development`, `preview` (APK), dan `production` (AAB / IPA), metadata rilis (`com.ruangkos.app` v1.0.0 Build 1), serta layar **Kesiapan Rilis & Build (Sprint 12)** berisi simulator error, audit keamanan, preview build EAS, dan checklist QA/DoD.
+
+```bash
+# Contoh EAS production build
+npm run build:android:preview   # APK pengujian internal
+npm run build:android:prod      # AAB Google Play
+npm run build:ios:prod          # IPA iOS
+```
+
 ## Performance Optimization & Memory Management (Sprint 11)
 
 Aplikasi mengimplementasikan optimasi performa rendering, manajemen data & gambar, serta pencegahan memory leak untuk alur kerja **RuangKos**:
