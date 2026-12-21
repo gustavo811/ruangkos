@@ -8,6 +8,7 @@ interface ErrorBoundaryProps {
   children: React.ReactNode;
   fallbackTitle?: string;
   onReset?: () => void;
+  simulatedError?: Error | null;
 }
 
 interface ErrorBoundaryState {
@@ -35,12 +36,12 @@ export class ErrorBoundary extends React.Component<
   static getDerivedStateFromError(error: unknown): ErrorBoundaryState {
     return {
       hasError: true,
-      handledError: classifyAppError(error, 'ErrorBoundary'),
+      handledError: classifyAppError(error, 'ErrorBoundary', { log: false }),
     };
   }
 
   componentDidCatch(error: unknown): void {
-    classifyAppError(error, 'ErrorBoundary:Catch');
+    classifyAppError(error, 'ErrorBoundary', { silentConsole: false });
   }
 
   handleRecover = (): void => {
@@ -49,11 +50,15 @@ export class ErrorBoundary extends React.Component<
   };
 
   render(): React.ReactNode {
-    if (!this.state.hasError) {
+    const simulatedHandled = this.props.simulatedError
+      ? classifyAppError(this.props.simulatedError, 'ErrorBoundarySandbox', { log: false })
+      : null;
+
+    if (!this.state.hasError && !simulatedHandled) {
       return this.props.children;
     }
 
-    const handled = this.state.handledError;
+    const handled = this.state.handledError || simulatedHandled;
 
     return (
       <View style={styles.container}>

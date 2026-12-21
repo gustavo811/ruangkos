@@ -8,6 +8,7 @@ import { TaskCard } from '../../components/TaskCard';
 import { AddTaskModal } from '../../components/AddTaskModal';
 import { ApiStateView } from '../../components/ui/ApiStateView';
 import { AsyncTodoList } from '../../components/AsyncTodoList';
+import { useApp } from '../../context/AppContext';
 import { useAuth } from '../../context/AuthContext';
 import { useApiState } from '../../hooks/useApiState';
 import { ApiService } from '../../services/apiService';
@@ -17,6 +18,7 @@ import { Task, TaskCategory } from '../../types';
 
 export default function ChecklistScreen() {
   const { token } = useAuth();
+  const { tasks: contextTasks, hydratedAt } = useApp();
   const [viewMode, setViewMode] = useState<'async_api' | 'kos_local'>('async_api');
   const [modalVisible, setModalVisible] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
@@ -83,7 +85,10 @@ export default function ChecklistScreen() {
     checkIsEmpty: (data) => !data || data.length === 0,
   });
 
-  const activeTaskList = useMemo(() => loadedTasks || [], [loadedTasks]);
+  const activeTaskList = useMemo(
+    () => (hydratedAt ? contextTasks : loadedTasks || contextTasks),
+    [contextTasks, hydratedAt, loadedTasks]
+  );
 
   const categories = useMemo<{ key: TaskCategory | 'semua'; label: string; icon: string }[]>(
     () => [

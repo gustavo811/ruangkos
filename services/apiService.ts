@@ -9,7 +9,7 @@ import {
   HistoryItem,
   RegisteredDevice,
 } from '../types';
-import { generateUserJwt, verifyJwt, createBearerAuthHeader, decodeJwt } from './jwtService';
+import { generateUserJwt, verifyJwt, createBearerAuthHeader, decodeJwt, hashPassword } from './jwtService';
 import { LocalStorage, SecureStorage, STORAGE_KEYS } from './storageService';
 import { INITIAL_ROOMMATES, INITIAL_TASKS, INITIAL_HISTORY } from '../constants/initialData';
 import { sendViaExpoPushApi } from './notificationService';
@@ -138,7 +138,7 @@ export const ApiService = {
    */
   async login(
     credentials: LoginCredentials,
-    registeredAccounts: Array<{ user: AuthUser; password: string }>
+    registeredAccounts: Array<{ user: AuthUser; passwordHash?: string; password?: string }>
   ): Promise<ApiResponse<{ token: string; user: AuthUser }>> {
     const endpoint = `${API_BASE_URL}/auth/login`;
     const cleanEmail = credentials.email.trim().toLowerCase();
@@ -146,9 +146,14 @@ export const ApiService = {
     // Check existing or device handshake token if available
     const existingToken = await SecureStorage.getItem(STORAGE_KEYS.SECURE_TOKEN);
     const authHeader = existingToken ? createBearerAuthHeader(existingToken) : undefined;
+    const candidateHash = hashPassword(credentials.password);
 
     const matched = registeredAccounts.find(
-      (acc) => acc.user.email.toLowerCase() === cleanEmail && acc.password === credentials.password
+      (acc) =>
+        acc.user.email.toLowerCase() === cleanEmail &&
+        (acc.passwordHash
+          ? acc.passwordHash === candidateHash
+          : acc.password === credentials.password)
     );
 
     if (!matched) {
@@ -196,7 +201,7 @@ export const ApiService = {
    */
   async register(
     data: RegisterCredentials,
-    registeredAccounts: Array<{ user: AuthUser; password: string }>
+    registeredAccounts: Array<{ user: AuthUser; passwordHash?: string; password?: string }>
   ): Promise<ApiResponse<{ token: string; user: AuthUser }>> {
     const endpoint = `${API_BASE_URL}/auth/register`;
     const cleanEmail = data.email.trim().toLowerCase();

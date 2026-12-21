@@ -22,6 +22,7 @@ export default function RegisterScreen() {
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
   const [role, setRole] = useState<'Penghuni' | 'Ketua Kos'>('Penghuni');
   const [roomNumber, setRoomNumber] = useState('');
   const [kosName, setKosName] = useState('RuangKos Melati 21');
@@ -42,6 +43,10 @@ export default function RegisterScreen() {
     }
     if (!password || password.length < 6) {
       setErrorMessage('Kata sandi minimal 6 karakter.');
+      return;
+    }
+    if (password !== confirmPassword) {
+      setErrorMessage('Konfirmasi kata sandi tidak cocok.');
       return;
     }
     if (!roomNumber.trim()) {
@@ -115,6 +120,7 @@ export default function RegisterScreen() {
             <View style={styles.inputBox}>
               <Ionicons name="person-outline" size={20} color={COLORS.primary} style={styles.inputIcon} />
               <TextInput
+                accessibilityLabel="Nama Lengkap"
                 style={styles.textInput}
                 placeholder="Contoh: Rian Hidayat"
                 placeholderTextColor={COLORS.textMuted}
@@ -130,6 +136,7 @@ export default function RegisterScreen() {
             <View style={styles.inputBox}>
               <Ionicons name="mail-outline" size={20} color={COLORS.primary} style={styles.inputIcon} />
               <TextInput
+                accessibilityLabel="Email"
                 style={styles.textInput}
                 placeholder="nama@email.com"
                 placeholderTextColor={COLORS.textMuted}
@@ -147,6 +154,7 @@ export default function RegisterScreen() {
             <View style={styles.inputBox}>
               <Ionicons name="lock-closed-outline" size={20} color={COLORS.primary} style={styles.inputIcon} />
               <TextInput
+                accessibilityLabel="Kata Sandi"
                 style={styles.textInput}
                 placeholder="Minimal 6 karakter"
                 placeholderTextColor={COLORS.textMuted}
@@ -155,6 +163,8 @@ export default function RegisterScreen() {
                 secureTextEntry={!showPassword}
               />
               <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={showPassword ? 'Sembunyikan kata sandi' : 'Tampilkan kata sandi'}
                 onPress={() => setShowPassword(!showPassword)}
                 hitSlop={10}
                 style={styles.eyeBtn}
@@ -165,6 +175,23 @@ export default function RegisterScreen() {
                   color={COLORS.textSecondary}
                 />
               </Pressable>
+            </View>
+          </View>
+
+          {/* Confirm Password */}
+          <View style={styles.inputGroup}>
+            <Text style={styles.inputLabel}>Konfirmasi Kata Sandi</Text>
+            <View style={styles.inputBox}>
+              <Ionicons name="shield-checkmark-outline" size={20} color={COLORS.primary} style={styles.inputIcon} />
+              <TextInput
+                accessibilityLabel="Konfirmasi Kata Sandi"
+                style={styles.textInput}
+                placeholder="Ulangi kata sandi"
+                placeholderTextColor={COLORS.textMuted}
+                value={confirmPassword}
+                onChangeText={setConfirmPassword}
+                secureTextEntry={!showPassword}
+              />
             </View>
           </View>
 
@@ -267,6 +294,8 @@ export default function RegisterScreen() {
 
           {/* Submit Button */}
           <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Daftar Akun RuangKos Sekarang"
             onPress={handleRegister}
             disabled={isSubmitting}
             style={({ pressed }) => [

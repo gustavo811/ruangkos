@@ -25,6 +25,7 @@ export default function HistoryScreen() {
   const router = useRouter();
   const { 
     history: contextHistory,
+    hydratedAt,
     settings,
     updateSettings,
     resetToDefaultData,
@@ -33,7 +34,7 @@ export default function HistoryScreen() {
     themeColors,
     toggleThemeMode,
   } = useApp();
-  const { token, user } = useAuth();
+  const { token, user, logout } = useAuth();
   const { currentAppState } = useLifecycle();
   const { permissionStatus, registeredDevice } = useNotifications();
 
@@ -96,8 +97,8 @@ export default function HistoryScreen() {
     checkIsEmpty: (data) => !data || !data.history || data.history.length === 0,
   });
 
-  const displayHistory = historyData?.history || contextHistory;
-  const displayScore = historyData?.cleanlinessScore ?? contextScore;
+  const displayHistory = hydratedAt ? contextHistory : historyData?.history || contextHistory;
+  const displayScore = hydratedAt ? contextScore : historyData?.cleanlinessScore ?? contextScore;
 
   const handleResetData = () => {
     Alert.alert(
@@ -112,6 +113,24 @@ export default function HistoryScreen() {
             await resetToDefaultData();
             void refetch();
           } 
+        },
+      ]
+    );
+  };
+
+  const handleLogout = () => {
+    Alert.alert(
+      'Logout dari RuangKos',
+      'Apakah Anda yakin ingin keluar dan menghapus sesi token dari perangkat?',
+      [
+        { text: 'Batal', style: 'cancel' },
+        {
+          text: 'Logout',
+          style: 'destructive',
+          onPress: async () => {
+            await logout();
+            router.replace('/(auth)/login');
+          },
         },
       ]
     );
@@ -460,6 +479,21 @@ export default function HistoryScreen() {
             <Ionicons name="refresh-outline" size={18} color={COLORS.danger} style={{ marginRight: 6 }} />
             <Text style={styles.resetBtnText}>Reset Data Demo Ke Default</Text>
           </Pressable>
+
+          {/* Logout Button */}
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Keluar dari Akun"
+            onPress={handleLogout}
+            style={({ pressed }) => [
+              styles.logoutBtn,
+              { borderTopColor: themeColors.surfaceBorder },
+              pressed && styles.pressed,
+            ]}
+          >
+            <Ionicons name="log-out-outline" size={18} color={COLORS.danger} style={{ marginRight: 6 }} />
+            <Text style={styles.resetBtnText}>Keluar dari Akun</Text>
+          </Pressable>
         </View>
 
         {/* Footer Credit */}
@@ -653,6 +687,14 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     paddingVertical: 12,
     marginTop: 8,
+    borderTopWidth: 1,
+    borderTopColor: COLORS.surfaceBorder,
+  },
+  logoutBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 12,
     borderTopWidth: 1,
     borderTopColor: COLORS.surfaceBorder,
   },

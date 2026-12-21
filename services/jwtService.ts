@@ -235,6 +235,21 @@ function hmacSha256(keyBytes: Uint8Array, messageBytes: Uint8Array): Uint8Array 
   return sha256(outer);
 }
 
+// --- Password Digest Helper (Mencegah penyimpanan password plaintext di AsyncStorage) ---
+
+/**
+ * Menghasilkan hash SHA-256 hex satu arah dengan prefix salt aplikasi RuangKos.
+ */
+export function hashPassword(rawPassword: string): string {
+  const salted = `ruangkos-pwd-v1:${rawPassword}`;
+  const digest = sha256(utf8ToBytes(salted));
+  let hex = '';
+  for (let i = 0; i < digest.length; i++) {
+    hex += digest[i].toString(16).padStart(2, '0');
+  }
+  return hex;
+}
+
 // --- JWT Operations ---
 
 /**

@@ -23,7 +23,7 @@ export const SensorMotionModal: React.FC<SensorMotionModalProps> = ({
   visible,
   onClose,
 }) => {
-  const { roommates } = useApp();
+  const { roommates, rotateWeeklySchedule } = useApp();
 
   // Task 01: State untuk menyimpan data sensor { x, y, z }
   const [sensorData, setSensorData] = useState<{ x: number; y: number; z: number }>({
@@ -107,6 +107,7 @@ export const SensorMotionModal: React.FC<SensorMotionModalProps> = ({
               const selected = roommates[randomIndex];
               setChosenRoommate(selected.name);
             }
+            void rotateWeeklySchedule();
 
             // Reset status tampilan setelah 1.5 detik (disimpan di ref agar dibersihkan saat unmount)
             if (shakeResetTimerRef.current) {
@@ -140,7 +141,7 @@ export const SensorMotionModal: React.FC<SensorMotionModalProps> = ({
         shakeResetTimerRef.current = null;
       }
     };
-  }, [visible, isSensorActive, roommates]);
+  }, [visible, isSensorActive, roommates, rotateWeeklySchedule]);
 
   // Normalisasi persentase untuk visualizer bar
   const getBarWidth = (val: number) => {

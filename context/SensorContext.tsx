@@ -2,7 +2,10 @@ import React, { createContext, useContext, useState, useEffect, useRef } from 'r
 import { Platform, Vibration } from 'react-native';
 import { Accelerometer } from 'expo-sensors';
 import * as Haptics from 'expo-haptics';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useApp } from './AppContext';
+
+const SHAKE_ACTION_STORAGE_KEY = '@ruangkos_shake_action_v1';
 
 export type MotionStatus = 
   | 'Diam / Stabil'
@@ -95,17 +98,63 @@ export const SensorProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   const [isActive, setIsActive] = useState<boolean>(true);
   const [updateInterval, setUpdateIntervalState] = useState<number>(100); // 100ms
   const [sensitivity, setSensitivity] = useState<SensitivityLevel>('Sedang');
-  const [shakeAction, setShakeAction] = useState<ShakeAction>('reminder');
+  const [shakeAction, setShakeActionState] = useState<ShakeAction>('rotate_schedule');
 
   // Logs
   const [motionLogs, setMotionLogs] = useState<MotionLog[]>([]);
 
-  // Refs for logic without re-render lag
+  // Refs for logic without re-render lag or stale closures
   const prevDataRef = useRef<{ x: number; y: number; z: number }>({ x: 0, y: 0, z: 1 });
   const lastShakeTimestampRef = useRef<number>(0);
   const shakeTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const vibrationTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const simulationIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const sensitivityRef = useRef<SensitivityLevel>(sensitivity);
+  const shakeActionRef = useRef<ShakeAction>(shakeAction);
+  const vibrateOnShakeRef = useRef<boolean>(vibrateOnShake);
+  const inAppNotifRef = useRef<boolean>(inAppNotificationOnShake);
+  const isShakingRef = useRef<boolean>(isShaking);
+  const rotateScheduleRef = useRef(rotateWeeklySchedule);
+  const triggerNotificationRef = useRef(triggerNotification);
+
+  useEffect(() => {
+    sensitivityRef.current = sensitivity;
+  }, [sensitivity]);
+  useEffect(() => {
+    shakeActionRef.current = shakeAction;
+  }, [shakeAction]);
+  useEffect(() => {
+    vibrateOnShakeRef.current = vibrateOnShake;
+  }, [vibrateOnShake]);
+  useEffect(() => {
+    inAppNotifRef.current = inAppNotificationOnShake;
+  }, [inAppNotificationOnShake]);
+  useEffect(() => {
+    isShakingRef.current = isShaking;
+  }, [isShaking]);
+  useEffect(() => {
+    rotateScheduleRef.current = rotateWeeklySchedule;
+  }, [rotateWeeklySchedule]);
+  useEffect(() => {
+    triggerNotificationRef.current = triggerNotification;
+  }, [triggerNotification]);
+
+  useEffect(() => {
+    AsyncStorage.getItem(SHAKE_ACTION_STORAGE_KEY)
+      .then((saved) => {
+        if (saved === 'none' || saved === 'rotate_schedule' || saved === 'reminder') {
+          setShakeActionState(saved);
+          shakeActionRef.current = saved;
+        }
+      })
+      .catch(() => {});
+  }, []);
+
+  const setShakeAction = (action: ShakeAction) => {
+    setShakeActionState(action);
+    shakeActionRef.current = action;
+    AsyncStorage.setItem(SHAKE_ACTION_STORAGE_KEY, action).catch(() => {});
+  };
 
   // Check hardware sensor availability on mount
   useEffect(() => {
@@ -139,7 +188,7 @@ export const SensorProvider: React.FC<{ children: React.ReactNode }> = ({ childr
 
   // Helper to trigger vibration and haptic feedback
   const triggerVibrationAlert = () => {
-    if (!vibrateOnShake) return;
+    if (!vibrateOnShakeRef.current) return;
 
     setVibrationActive(true);
     if (vibrationTimeoutRef.current) clearTimeout(vibrationTimeoutRef.current);
@@ -164,16 +213,16 @@ export const SensorProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     }, 1200);
   };
 
-  // Sensitivity Thresholds
+  // Sensitivity Thresholds (tuned for reliable real-device shake detection)
   const getThresholds = () => {
-    switch (sensitivity) {
+    switch (sensitivityRef.current) {
       case 'Tinggi':
-        return { deltaShake: 0.65, magDeviation: 0.55 };
+        return { deltaShake: 0.45, magDeviation: 0.35 };
       case 'Rendah':
-        return { deltaShake: 1.35, magDeviation: 1.15 };
+        return { deltaShake: 1.05, magDeviation: 0.85 };
       case 'Sedang':
       default:
-        return { deltaShake: 0.95, magDeviation: 0.80 };
+        return { deltaShake: 0.68, magDeviation: 0.52 };
     }
   };
 
@@ -228,19 +277,20 @@ export const SensorProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         // 1. Vibration
         triggerVibrationAlert();
 
-        // 2. Shake Action execution
-        if (shakeAction === 'rotate_schedule') {
-          rotateWeeklySchedule();
-        }
-
-        // 3. In-App Notification
-        if (inAppNotificationOnShake) {
-          const actionMsg = shakeAction === 'rotate_schedule' 
-            ? ' • Jadwal piket otomatis diacak!' 
-            : '';
-          triggerNotification(
+        // 2. Shake Action execution & 3. In-App Notification
+        const activeAction = shakeActionRef.current;
+        if (activeAction === 'rotate_schedule') {
+          void rotateScheduleRef.current();
+          if (inAppNotifRef.current) {
+            triggerNotificationRef.current(
+              '🔀 Jadwal Piket Diacak!',
+              `Goyangan terdeteksi (G: ${currentMag.toFixed(2)}g) • Tugas & petugas piket minggu ini sudah diacak.`
+            );
+          }
+        } else if (inAppNotifRef.current) {
+          triggerNotificationRef.current(
             '💥 Goyangan Terdeteksi!',
-            `Sensor API merespons dengan notifikasi getaran (G: ${currentMag.toFixed(2)}g)${actionMsg}`
+            `Sensor API merespons dengan notifikasi getaran (G: ${currentMag.toFixed(2)}g)`
           );
         }
 
@@ -256,7 +306,7 @@ export const SensorProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     }
 
     // If currently in shaking feedback window, keep status visible
-    if (isShaking) return;
+    if (isShakingRef.current) return;
 
     // Normal motion status classification
     if (currentDelta > 0.35) {
@@ -300,7 +350,7 @@ export const SensorProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       if (vibrationTimeoutRef.current) clearTimeout(vibrationTimeoutRef.current);
       if (simulationIntervalRef.current) clearInterval(simulationIntervalRef.current);
     };
-  }, [isActive, updateInterval, sensitivity, shakeAction, vibrateOnShake, inAppNotificationOnShake]);
+  }, [isActive, updateInterval]);
 
   // Toggle sensor listening
   const toggleSensor = () => {

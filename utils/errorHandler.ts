@@ -46,11 +46,23 @@ export class UnexpectedStateError extends Error {
   }
 }
 
+export interface ClassifyErrorOptions {
+  log?: boolean;
+  silentConsole?: boolean;
+}
+
 /**
  * 4-step error pipeline (Detect -> Classify -> Inform user -> Recover).
  * Never exposes raw stack traces or internal endpoints to the end user.
  */
-export function classifyAppError(error: unknown, scope = 'RuangKos'): HandledAppError {
+export function classifyAppError(
+  error: unknown,
+  scope = 'RuangKos',
+  options?: ClassifyErrorOptions
+): HandledAppError {
+  const shouldLog = options?.log !== false;
+  const emitToConsole = !options?.silentConsole;
+
   if (
     error instanceof NetworkTimeoutError ||
     (error instanceof Error &&
@@ -67,7 +79,7 @@ export function classifyAppError(error: unknown, scope = 'RuangKos'): HandledApp
       canRetry: true,
       safeDiagnostic: `${scope}: Request timeout atau koneksi terputus.`,
     };
-    AppLogger.warn(scope, handled.safeDiagnostic);
+    if (shouldLog) AppLogger.warn(scope, handled.safeDiagnostic, emitToConsole);
     return handled;
   }
 
@@ -86,7 +98,7 @@ export function classifyAppError(error: unknown, scope = 'RuangKos'): HandledApp
       canRetry: retryable,
       safeDiagnostic: `${scope}: HTTP ${status} response diterima.`,
     };
-    AppLogger.error(scope, handled.safeDiagnostic);
+    if (shouldLog) AppLogger.error(scope, handled.safeDiagnostic, undefined, emitToConsole);
     return handled;
   }
 
@@ -103,7 +115,7 @@ export function classifyAppError(error: unknown, scope = 'RuangKos'): HandledApp
       canRetry: true,
       safeDiagnostic: `${scope}: Respons API gagal melewati validasi skema.`,
     };
-    AppLogger.warn(scope, handled.safeDiagnostic);
+    if (shouldLog) AppLogger.warn(scope, handled.safeDiagnostic, emitToConsole);
     return handled;
   }
 
@@ -116,7 +128,7 @@ export function classifyAppError(error: unknown, scope = 'RuangKos'): HandledApp
     canRetry: true,
     safeDiagnostic: `${scope}: Kondisi state tidak terduga ditangani secara defensif.`,
   };
-  AppLogger.error(scope, handled.safeDiagnostic, error);
+  if (shouldLog) AppLogger.error(scope, handled.safeDiagnostic, error, emitToConsole);
   return handled;
 }
 

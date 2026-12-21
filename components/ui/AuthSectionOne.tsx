@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
+  Alert,
   KeyboardAvoidingView,
   Platform,
   Pressable,
@@ -116,11 +117,30 @@ export default function AuthSectionOne() {
           <Text style={styles.subheading}>Pilih akun demo atau gunakan email terdaftar Anda</Text>
 
           <View style={styles.socialRow}>
-            <Pressable onPress={() => handleSocialMock('Google')} style={styles.socialButton}>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Masuk menggunakan Biometrik atau Face ID"
+              onPress={() => handleSocialMock('Biometrik / Face ID')}
+              style={styles.socialButton}
+            >
+              <Ionicons name="finger-print-outline" size={18} color={COLORS.primary} />
+              <Text style={styles.socialText}>Biometrik</Text>
+            </Pressable>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Masuk menggunakan akun Google"
+              onPress={() => handleSocialMock('Google')}
+              style={styles.socialButton}
+            >
               <Ionicons name="logo-google" size={18} color="#EA4335" />
               <Text style={styles.socialText}>Google</Text>
             </Pressable>
-            <Pressable onPress={() => handleSocialMock('Apple')} style={styles.socialButton}>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Masuk menggunakan akun Apple"
+              onPress={() => handleSocialMock('Apple')}
+              style={styles.socialButton}
+            >
               <Ionicons name="logo-apple" size={20} color={COLORS.text} />
               <Text style={styles.socialText}>Apple</Text>
             </Pressable>
@@ -143,6 +163,8 @@ export default function AuthSectionOne() {
           <View style={styles.inputBox}>
             <Ionicons name="mail-outline" size={20} color={COLORS.primary} />
             <TextInput
+              accessibilityLabel="Email Kos"
+              accessibilityHint="Masukkan alamat email penghuni RuangKos"
               style={styles.input}
               placeholder="nama@ruangkos.id"
               placeholderTextColor={COLORS.textMuted}
@@ -154,10 +176,26 @@ export default function AuthSectionOne() {
             />
           </View>
 
-          <Text style={styles.inputLabel}>Kata Sandi</Text>
+          <View style={styles.passwordHeaderRow}>
+            <Text style={styles.inputLabel}>Kata Sandi</Text>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Lupa kata sandi"
+              onPress={() =>
+                Alert.alert(
+                  'Lupa Kata Sandi',
+                  'Hubungi Ketua Kos atau gunakan salah satu akun demo RuangKos (kata sandi: password123) untuk masuk.'
+                )
+              }
+            >
+              <Text style={styles.forgotLink}>Lupa kata sandi?</Text>
+            </Pressable>
+          </View>
           <View style={styles.inputBox}>
             <Ionicons name="lock-closed-outline" size={20} color={COLORS.primary} />
             <TextInput
+              accessibilityLabel="Kata Sandi"
+              accessibilityHint="Masukkan kata sandi akun RuangKos Anda"
               style={styles.input}
               placeholder="Masukkan kata sandi"
               placeholderTextColor={COLORS.textMuted}
@@ -181,13 +219,25 @@ export default function AuthSectionOne() {
             </Pressable>
           </View>
 
-          <Pressable onPress={() => setRememberMe(!rememberMe)} style={styles.checkRow}>
+          <Pressable
+            accessibilityRole="checkbox"
+            accessibilityState={{ checked: rememberMe }}
+            accessibilityLabel="Ingat email saya"
+            onPress={() => setRememberMe(!rememberMe)}
+            style={styles.checkRow}
+          >
             <View style={[styles.checkbox, rememberMe && styles.checkboxActive]}>
               {rememberMe ? <Ionicons name="checkmark" size={13} color="#FFFFFF" /> : null}
             </View>
             <Text style={styles.checkText}>Ingat saya</Text>
           </Pressable>
-          <Pressable onPress={() => setAgreeTerms(!agreeTerms)} style={styles.checkRow}>
+          <Pressable
+            accessibilityRole="checkbox"
+            accessibilityState={{ checked: agreeTerms }}
+            accessibilityLabel="Saya menyetujui Ketentuan Layanan RuangKos"
+            onPress={() => setAgreeTerms(!agreeTerms)}
+            style={styles.checkRow}
+          >
             <View style={[styles.checkbox, agreeTerms && styles.checkboxActive]}>
               {agreeTerms ? <Ionicons name="checkmark" size={13} color="#FFFFFF" /> : null}
             </View>
@@ -195,6 +245,8 @@ export default function AuthSectionOne() {
           </Pressable>
 
           <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Masuk ke RuangKos"
             disabled={isSubmitting}
             onPress={() => void handleLogin()}
             style={({ pressed }) => [styles.loginButton, pressed && styles.pressed]}
@@ -224,7 +276,7 @@ export default function AuthSectionOne() {
             <Pressable
               key={account.user.id}
               disabled={isSubmitting}
-              onPress={() => void handleQuickDemo(account.user.email, account.password)}
+              onPress={() => void handleQuickDemo(account.user.email, 'password123')}
               style={({ pressed }) => [styles.demoItem, pressed && styles.pressed]}
             >
               <View style={[styles.demoAvatar, { backgroundColor: account.user.avatarColor }]}>
@@ -315,6 +367,12 @@ const styles = StyleSheet.create({
     marginBottom: SPACING.md,
   },
   errorText: { color: COLORS.danger, fontSize: 12, flex: 1 },
+  passwordHeaderRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
+  forgotLink: { color: COLORS.primary, fontSize: 11, fontWeight: '700', marginBottom: 6 },
   inputLabel: { color: COLORS.text, fontSize: 12, fontWeight: '700', marginBottom: 6 },
   inputBox: {
     height: 48,

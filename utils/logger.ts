@@ -56,18 +56,23 @@ export const AppLogger = {
     }
   },
 
-  warn(scope: string, message: string): void {
+  warn(scope: string, message: string, emitToConsole = true): void {
     const safe = maskSensitiveValue(message);
     recordEntry('warn', scope, safe);
-    console.warn(`[${scope}] ${safe}`);
+    if (emitToConsole && APP_CONFIG.debugMode) {
+      console.warn(`[${scope}] ${safe}`);
+    }
   },
 
-  error(scope: string, message: string, error?: unknown): void {
+  error(scope: string, message: string, error?: unknown, emitToConsole = true): void {
     const detail = error instanceof Error ? error.message : error ? String(error) : '';
     const combined = detail ? `${message} (${detail})` : message;
     const safe = maskSensitiveValue(combined);
     recordEntry('error', scope, safe);
-    console.error(`[${scope}] ${safe}`);
+    // Gunakan console.warn agar error yang sudah ditangani defensif tidak memunculkan RedBox LogBox di Expo Go dev mode.
+    if (emitToConsole) {
+      console.warn(`[${scope}] ${safe}`);
+    }
   },
 
   getRecentLogs(): SafeLogEntry[] {

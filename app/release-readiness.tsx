@@ -67,19 +67,14 @@ const DONE_CHECKLIST_ITEMS = [
   'Demo release candidate & bukti pengujian tersedia.',
 ];
 
-const CrashProbe: React.FC<{ shouldCrash: boolean }> = ({ shouldCrash }) => {
-  if (shouldCrash) {
-    throw new UnexpectedStateError('Simulasi state komponen tidak terduga pada kartu piket kos.');
-  }
-  return (
-    <View style={probeStyles.healthyBox}>
-      <Ionicons name="checkmark-circle" size={18} color={COLORS.success} />
-      <Text style={probeStyles.healthyText}>
-        Komponen Kartu Piket berjalan normal & terlindungi ErrorBoundary.
-      </Text>
-    </View>
-  );
-};
+const CrashProbe: React.FC = () => (
+  <View style={probeStyles.healthyBox}>
+    <Ionicons name="checkmark-circle" size={18} color={COLORS.success} />
+    <Text style={probeStyles.healthyText}>
+      Komponen Kartu Piket berjalan normal & terlindungi ErrorBoundary.
+    </Text>
+  </View>
+);
 
 const probeStyles = StyleSheet.create({
   healthyBox: {
@@ -203,7 +198,7 @@ export default function ReleaseReadinessScreen() {
         rawError = new UnexpectedStateError('Indeks kamar kos tidak valid.');
       }
 
-      const handled = classifyAppError(rawError, 'ReleaseErrorLab');
+      const handled = classifyAppError(rawError, 'ReleaseErrorLab', { silentConsole: true });
       setSimulatedError(handled);
       setRecentLogs(AppLogger.getRecentLogs());
     },
@@ -218,6 +213,23 @@ export default function ReleaseReadinessScreen() {
     setRecentLogs(AppLogger.getRecentLogs());
   }, []);
 
+  const simulatedBoundaryError = useMemo(
+    () =>
+      triggerBoundaryCrash
+        ? new UnexpectedStateError('Simulasi state komponen tidak terduga pada kartu piket kos.')
+        : null,
+    [triggerBoundaryCrash]
+  );
+
+  const handleSimulateBoundaryCrash = useCallback(() => {
+    classifyAppError(
+      new UnexpectedStateError('Simulasi state komponen tidak terduga pada kartu piket kos.'),
+      'ErrorBoundarySandbox',
+      { silentConsole: true }
+    );
+    setRecentLogs(AppLogger.getRecentLogs());
+    setTriggerBoundaryCrash(true);
+  }, []);
   const securityPassedCount = useMemo(() => securityChecks.filter(Boolean).length, [securityChecks]);
   const qaPassedCount = useMemo(() => qaChecks.filter(Boolean).length, [qaChecks]);
   const donePassedCount = useMemo(() => doneChecks.filter(Boolean).length, [doneChecks]);
@@ -587,16 +599,17 @@ export default function ReleaseReadinessScreen() {
               <ErrorBoundary
                 key={boundaryKey}
                 fallbackTitle="Kartu Piket Dipulihkan Aman"
+                simulatedError={simulatedBoundaryError}
                 onReset={() => {
                   setTriggerBoundaryCrash(false);
                   setBoundaryKey((k) => k + 1);
                 }}
               >
-                <CrashProbe shouldCrash={triggerBoundaryCrash} />
+                <CrashProbe />
               </ErrorBoundary>
               {!triggerBoundaryCrash && (
                 <Pressable
-                  onPress={() => setTriggerBoundaryCrash(true)}
+                  onPress={handleSimulateBoundaryCrash}
                   style={[styles.dangerOutlineBtn, { borderColor: COLORS.danger }]}
                 >
                   <Ionicons name="bug-outline" size={16} color={COLORS.danger} />

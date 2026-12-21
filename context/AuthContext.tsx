@@ -3,7 +3,7 @@ import * as Haptics from 'expo-haptics';
 import { AuthUser, JwtPayload, LoginCredentials, RegisterCredentials, StorageAuditItem } from '../types';
 import { SecureStorage, LocalStorage, STORAGE_KEYS, getStorageAudit } from '../services/storageService';
 import { ApiService } from '../services/apiService';
-import { decodeJwt, verifyJwt } from '../services/jwtService';
+import { decodeJwt, hashPassword, verifyJwt } from '../services/jwtService';
 
 export const DEMO_ACCOUNTS = [
   {
@@ -18,7 +18,7 @@ export const DEMO_ACCOUNTS = [
       phone: '081234567890',
       createdAt: '2026-09-01T00:00:00.000Z',
     },
-    password: 'password123',
+    passwordHash: hashPassword('password123'),
   },
   {
     user: {
@@ -32,7 +32,7 @@ export const DEMO_ACCOUNTS = [
       phone: '082198765432',
       createdAt: '2026-09-05T00:00:00.000Z',
     },
-    password: 'password123',
+    passwordHash: hashPassword('password123'),
   },
   {
     user: {
@@ -46,7 +46,7 @@ export const DEMO_ACCOUNTS = [
       phone: '085711223344',
       createdAt: '2026-09-10T00:00:00.000Z',
     },
-    password: 'password123',
+    passwordHash: hashPassword('password123'),
   },
 ];
 
@@ -86,16 +86,23 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       const existingAccounts = await LocalStorage.getObject<any[]>(
         STORAGE_KEYS.LOCAL_REGISTERED_USERS,
       );
-      const customAccounts = (existingAccounts || []).filter(
-        (account) => ![
-          'user-budi',
-          'user-agus',
-          'user-siti',
-          'user-erling',
-          'user-rex',
-          'user-fiona',
-        ].includes(account.user.id),
-      );
+      const customAccounts = (existingAccounts || [])
+        .filter(
+          (account) => ![
+            'user-budi',
+            'user-agus',
+            'user-siti',
+            'user-erling',
+            'user-rex',
+            'user-fiona',
+          ].includes(account.user.id),
+        )
+        .map((account) => ({
+          user: account.user,
+          passwordHash:
+            account.passwordHash ||
+            (account.password ? hashPassword(String(account.password)) : hashPassword('password123')),
+        }));
       await LocalStorage.setObject(
         STORAGE_KEYS.LOCAL_REGISTERED_USERS,
         [...DEMO_ACCOUNTS, ...customAccounts],
@@ -245,7 +252,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       const jwtToken = apiRes.token;
       const newUser = apiRes.data.user;
 
-      const updatedAccounts = [...accounts, { user: newUser, password: data.password }];
+      const updatedAccounts = [
+        ...accounts,
+        { user: newUser, passwordHash: hashPassword(data.password) },
+      ];
       await LocalStorage.setObject(STORAGE_KEYS.LOCAL_REGISTERED_USERS, updatedAccounts);
 
       // Simpan JWT Token dan Data Pengguna ke SecureStorage & LocalStorage

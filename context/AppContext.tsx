@@ -2,6 +2,7 @@ import React, { createContext, useCallback, useContext, useState, useEffect, use
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Haptics from 'expo-haptics';
 import {
+  DayOfWeek,
   Task,
   Roommate,
   HistoryItem,
@@ -302,30 +303,107 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     triggerHaptic('light');
   }, [triggerHaptic]);
 
-  // Schedule Action: Auto-rotate duties among roommates fairly
+  // Schedule Action: Shuffle & auto-rotate duties among roommates fairly
   const rotateWeeklySchedule = useCallback(async () => {
     const currentRoommates = roommatesRef.current;
     const currentTasks = tasksRef.current;
     if (currentRoommates.length === 0 || currentTasks.length === 0) return;
 
+    const shuffleIds = (ids: string[]) => {
+      const copy = [...ids];
+      for (let i = copy.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [copy[i], copy[j]] = [copy[j], copy[i]];
+      }
+      return copy;
+    };
+
     const roommateIds = currentRoommates.map(r => r.id);
-    const updatedTasks = currentTasks.map((task, index) => {
-      // Shift assignment index deterministically
-      const nextRoommateId = roommateIds[(index + 1) % roommateIds.length];
+
+    // Build a balanced pool of roommates covering all tasks
+    const balancedPool: string[] = [];
+    while (balancedPool.length < currentTasks.length) {
+      balancedPool.push(...shuffleIds(roommateIds));
+    }
+    const assignments = balancedPool.slice(0, currentTasks.length);
+
+    // Ensure every task moves to a different roommate than before when multiple roommates exist
+    if (roommateIds.length > 1) {
+      for (let i = 0; i < currentTasks.length; i++) {
+        if (assignments[i] === currentTasks[i].assignedRoommateId) {
+          const swapIdx = assignments.findIndex(
+            (candidate, idx) =>
+              idx !== i &&
+              candidate !== currentTasks[i].assignedRoommateId &&
+              assignments[i] !== currentTasks[idx].assignedRoommateId
+          );
+          if (swapIdx !== -1) {
+            [assignments[i], assignments[swapIdx]] = [assignments[swapIdx], assignments[i]];
+          } else {
+            const alternatives = roommateIds.filter(
+              (id) => id !== currentTasks[i].assignedRoommateId
+            );
+            assignments[i] = alternatives[Math.floor(Math.random() * alternatives.length)];
+          }
+        }
+      }
+    }
+
+    // Collect non-'Setiap Hari' days so daily tasks also rotate across days visibly
+    const rotatingIndices: number[] = [];
+    const rotatingDays: DayOfWeek[] = [];
+    currentTasks.forEach((task, idx) => {
+      if (task.assignedDay !== 'Setiap Hari') {
+        rotatingIndices.push(idx);
+        rotatingDays.push(task.assignedDay);
+      }
+    });
+
+    if (rotatingDays.length > 1) {
+      const shuffledDays = [...rotatingDays];
+      for (let i = shuffledDays.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [shuffledDays[i], shuffledDays[j]] = [shuffledDays[j], shuffledDays[i]];
+      }
+      // Guarantee at least one day shifts if possible
+      const allSameDay = shuffledDays.every((d, idx) => d === rotatingDays[idx]);
+      if (allSameDay) {
+        shuffledDays.push(shuffledDays.shift()!);
+      }
+      rotatingIndices.forEach((taskIdx, pos) => {
+        rotatingDays[pos] = shuffledDays[pos];
+      });
+    }
+
+    let rotatingCursor = 0;
+    // Reassign roommates, days, and shuffle task order so changes are visible everywhere
+    const reassignedTasks = currentTasks.map((task, index) => {
+      const nextDay =
+        task.assignedDay === 'Setiap Hari'
+          ? 'Setiap Hari'
+          : rotatingDays[rotatingCursor++] || task.assignedDay;
       return {
         ...task,
-        assignedRoommateId: nextRoommateId,
+        assignedRoommateId: assignments[index],
+        assignedDay: nextDay,
         isCompleted: false, // Reset weekly completion status on rotate
       };
     });
 
-    setTasks(updatedTasks);
-    await AsyncStorage.setItem(STORAGE_KEYS.TASKS, JSON.stringify(updatedTasks));
+    for (let i = reassignedTasks.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [reassignedTasks[i], reassignedTasks[j]] = [reassignedTasks[j], reassignedTasks[i]];
+    }
+
+    tasksRef.current = reassignedTasks;
+    setTasks(reassignedTasks);
+    await AsyncStorage.setItem(STORAGE_KEYS.TASKS, JSON.stringify(reassignedTasks));
+    setLastPersistedAt(new Date().toISOString());
     triggerHaptic('success');
 
     triggerNotification(
       '🔄 Jadwal Berhasil Diacak!',
-      'Pembagian tugas kebersihan minggu ini telah diperbarui secara adil.'
+      'Pembagian tugas kebersihan minggu ini telah diperbarui secara acak & adil.'
     );
   }, [triggerHaptic, triggerNotification]);
 

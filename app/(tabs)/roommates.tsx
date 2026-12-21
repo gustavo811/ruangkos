@@ -16,7 +16,7 @@ import { COLORS, RADIUS, SHADOWS, SPACING } from '../../constants/theme';
 import { Roommate } from '../../types';
 
 export default function RoommatesScreen() {
-  const { roommates: contextRoommates, deleteRoommate } = useApp();
+  const { roommates: contextRoommates, hydratedAt, deleteRoommate } = useApp();
   const { token } = useAuth();
   const [modalVisible, setModalVisible] = useState(false);
 
@@ -80,8 +80,8 @@ export default function RoommatesScreen() {
   });
 
   const activeRoommates = useMemo(
-    () => fetchedRoommates || contextRoommates,
-    [contextRoommates, fetchedRoommates]
+    () => (hydratedAt ? contextRoommates : fetchedRoommates || contextRoommates),
+    [contextRoommates, fetchedRoommates, hydratedAt]
   );
 
   // Sort roommates by score (leaderboard) - memoized

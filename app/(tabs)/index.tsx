@@ -44,6 +44,7 @@ export default function HomeScreen() {
   const {
     tasks: contextTasks,
     roommates: contextRoommates,
+    hydratedAt,
     rotateWeeklySchedule,
     themeColors,
     themeMode,
@@ -130,14 +131,14 @@ export default function HomeScreen() {
     return dayNames[new Date().getDay()];
   }, []);
 
-  // Combine loaded tasks with context tasks if needed (memoized)
+  // Use live AppContext state once hydrated so rotations/edits reflect immediately
   const displayTasks = useMemo(
-    () => dashboardData?.tasks || contextTasks,
-    [contextTasks, dashboardData?.tasks]
+    () => (hydratedAt ? contextTasks : dashboardData?.tasks || contextTasks),
+    [contextTasks, dashboardData?.tasks, hydratedAt]
   );
   const displayRoommates = useMemo(
-    () => dashboardData?.roommates || contextRoommates,
-    [contextRoommates, dashboardData?.roommates]
+    () => (hydratedAt ? contextRoommates : dashboardData?.roommates || contextRoommates),
+    [contextRoommates, dashboardData?.roommates, hydratedAt]
   );
 
   // Tasks for today or 'Setiap Hari'

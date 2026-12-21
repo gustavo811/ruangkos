@@ -1,14 +1,16 @@
-import React, { useState, useCallback, useMemo } from 'react';
+import React, { useState, useCallback, useMemo, useEffect, useRef } from 'react';
 import { 
   StyleSheet, Text, View, ScrollView, Pressable, RefreshControl 
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { useFocusEffect } from 'expo-router';
 import { Header } from '../../components/Header';
 import { TaskCard } from '../../components/TaskCard';
 import { AddTaskModal } from '../../components/AddTaskModal';
 import { ApiStateView } from '../../components/ui/ApiStateView';
 import { useApp } from '../../context/AppContext';
 import { useAuth } from '../../context/AuthContext';
+import { useSensor } from '../../context/SensorContext';
 import { useApiState } from '../../hooks/useApiState';
 import { ApiService } from '../../services/apiService';
 import { HttpError, OfflineError, TimeoutError } from '../../services/reliableApiClient';
@@ -21,10 +23,35 @@ interface ScheduleResponseData {
 }
 
 export default function ScheduleScreen() {
-  const { tasks: contextTasks, roommates: contextRoommates, rotateWeeklySchedule } = useApp();
+  const { tasks: contextTasks, roommates: contextRoommates, hydratedAt, rotateWeeklySchedule } = useApp();
   const { token } = useAuth();
+  const { shakeCount, shakeAction, setShakeAction, isShaking } = useSensor();
+  const isFocusedRef = useRef(false);
+  const prevShakeCountRef = useRef(shakeCount);
   const [selectedDay, setSelectedDay] = useState<DayOfWeek>('Senin');
   const [modalVisible, setModalVisible] = useState(false);
+
+  useFocusEffect(
+    useCallback(() => {
+      isFocusedRef.current = true;
+      return () => {
+        isFocusedRef.current = false;
+      };
+    }, [])
+  );
+
+  // Jika pengguna menggoyangkan HP saat berada di tab Jadwal (meski mode di Sensor bukan rotate_schedule),
+  // pastikan jadwal tetap ikut teracak.
+  useEffect(() => {
+    if (shakeCount > prevShakeCountRef.current) {
+      prevShakeCountRef.current = shakeCount;
+      if (isFocusedRef.current && shakeAction !== 'rotate_schedule') {
+        void rotateWeeklySchedule();
+      }
+    } else {
+      prevShakeCountRef.current = shakeCount;
+    }
+  }, [rotateWeeklySchedule, shakeAction, shakeCount]);
 
   // Real API Request Handler dengan try-catch-finally, timeout, dan offline handling otomatis
   const fetchScheduleApi = useCallback(async (): Promise<ScheduleResponseData> => {
@@ -88,12 +115,12 @@ export default function ScheduleScreen() {
   const daysList: DayOfWeek[] = ['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu', 'Minggu'];
 
   const allTasks = useMemo(
-    () => scheduleData?.tasks || contextTasks,
-    [contextTasks, scheduleData?.tasks]
+    () => (hydratedAt ? contextTasks : scheduleData?.tasks || contextTasks),
+    [contextTasks, hydratedAt, scheduleData?.tasks]
   );
   const allRoommates = useMemo(
-    () => scheduleData?.roommates || contextRoommates,
-    [contextRoommates, scheduleData?.roommates]
+    () => (hydratedAt ? contextRoommates : scheduleData?.roommates || contextRoommates),
+    [contextRoommates, hydratedAt, scheduleData?.roommates]
   );
 
   // Tasks for selected day plus 'Setiap Hari'
@@ -150,6 +177,21 @@ export default function ScheduleScreen() {
               <Text style={styles.rotateSub}>
                 Acak tugas secara adil di antara semua penghuni kos setiap minggunya.
               </Text>
+              <Pressable
+                onPress={() => setShakeAction('rotate_schedule')}
+                style={[styles.shakeHintBadge, isShaking && styles.shakeHintBadgeActive]}
+              >
+                <Ionicons
+                  name={isShaking ? 'flash' : 'phone-portrait-outline'}
+                  size={12}
+                  color={isShaking ? '#FFFFFF' : COLORS.primary}
+                />
+                <Text style={[styles.shakeHintText, isShaking && { color: '#FFFFFF' }]}>
+                  {isShaking
+                    ? 'Goyangan terdeteksi! Mengacak...'
+                    : 'Goyang HP di tab ini untuk acak otomatis'}
+                </Text>
+              </Pressable>
             </View>
 
             <Pressable 
@@ -283,6 +325,25 @@ const styles = StyleSheet.create({
     fontSize: 11,
     color: COLORS.textMuted,
     marginTop: 2,
+  },
+  shakeHintBadge: {
+    alignSelf: 'flex-start',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    marginTop: 8,
+    backgroundColor: '#EEF2FF',
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: RADIUS.full,
+  },
+  shakeHintBadgeActive: {
+    backgroundColor: COLORS.primary,
+  },
+  shakeHintText: {
+    fontSize: 10,
+    fontWeight: '700',
+    color: COLORS.primary,
   },
   rotateBtn: {
     backgroundColor: COLORS.secondary,
