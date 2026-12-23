@@ -3,7 +3,6 @@ import { useRouter } from 'expo-router';
 import React, { useCallback, useEffect, useState } from 'react';
 import {
   ActivityIndicator,
-  Alert,
   Modal,
   Platform,
   Pressable,
@@ -20,6 +19,7 @@ import { ApiLogItem, StorageAuditItem } from '../types';
 import { ApiService, subscribeApiLogs } from '../services/apiService';
 import { hashPassword } from '../services/jwtService';
 import { LocalStorage, SecureStorage, STORAGE_KEYS } from '../services/storageService';
+import { confirmAction } from '../utils/confirmAction';
 
 interface UserProfileModalProps {
   visible: boolean;
@@ -103,22 +103,18 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({ visible, onC
   };
 
   const handleLogout = () => {
-    Alert.alert(
-      'Logout dari RuangKos',
-      'Apakah Anda yakin ingin keluar dan menghapus sesi token dari perangkat?',
-      [
-        { text: 'Batal', style: 'cancel' },
-        {
-          text: 'Logout',
-          style: 'destructive',
-          onPress: async () => {
-            onClose();
-            await logout();
-            router.replace('/(auth)/login');
-          },
-        },
-      ]
-    );
+    confirmAction({
+      title: 'Logout dari RuangKos',
+      message: 'Apakah Anda yakin ingin keluar dan menghapus sesi token dari perangkat?',
+      confirmLabel: 'Logout',
+      cancelLabel: 'Batal',
+      destructive: true,
+      onConfirm: async () => {
+        onClose();
+        await logout();
+        router.replace('/(auth)/login');
+      },
+    });
   };
 
   const handleRunSecurityTestMatrix = async () => {

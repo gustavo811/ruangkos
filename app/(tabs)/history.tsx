@@ -1,6 +1,6 @@
 import React, { useCallback } from 'react';
 import { 
-  StyleSheet, Text, View, ScrollView, Pressable, Switch, Alert, RefreshControl 
+  StyleSheet, Text, View, ScrollView, Pressable, Switch, RefreshControl 
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
@@ -14,6 +14,7 @@ import { HttpError, OfflineError, TimeoutError } from '../../services/reliableAp
 import { useLifecycle } from '../../context/LifecycleContext';
 import { useNotifications } from '../../context/NotificationContext';
 import { COLORS, RADIUS, SHADOWS, SPACING } from '../../constants/theme';
+import { confirmAction } from '../../utils/confirmAction';
 import { HistoryItem } from '../../types';
 
 interface HistoryResponseData {
@@ -101,39 +102,31 @@ export default function HistoryScreen() {
   const displayScore = hydratedAt ? contextScore : historyData?.cleanlinessScore ?? contextScore;
 
   const handleResetData = () => {
-    Alert.alert(
-      'Reset Data Demo',
-      'Apakah Anda yakin ingin mengembalikan data ke kondisi awal?',
-      [
-        { text: 'Batal', style: 'cancel' },
-        { 
-          text: 'Reset Sekarang', 
-          style: 'destructive', 
-          onPress: async () => {
-            await resetToDefaultData();
-            void refetch();
-          } 
-        },
-      ]
-    );
+    confirmAction({
+      title: 'Reset Data Demo',
+      message: 'Apakah Anda yakin ingin mengembalikan data ke kondisi awal?',
+      confirmLabel: 'Reset Sekarang',
+      cancelLabel: 'Batal',
+      destructive: true,
+      onConfirm: async () => {
+        await resetToDefaultData();
+        void refetch();
+      },
+    });
   };
 
   const handleLogout = () => {
-    Alert.alert(
-      'Logout dari RuangKos',
-      'Apakah Anda yakin ingin keluar dan menghapus sesi token dari perangkat?',
-      [
-        { text: 'Batal', style: 'cancel' },
-        {
-          text: 'Logout',
-          style: 'destructive',
-          onPress: async () => {
-            await logout();
-            router.replace('/(auth)/login');
-          },
-        },
-      ]
-    );
+    confirmAction({
+      title: 'Logout dari RuangKos',
+      message: 'Apakah Anda yakin ingin keluar dan menghapus sesi token dari perangkat?',
+      confirmLabel: 'Logout',
+      cancelLabel: 'Batal',
+      destructive: true,
+      onConfirm: async () => {
+        await logout();
+        router.replace('/(auth)/login');
+      },
+    });
   };
 
   const formatDate = (isoString: string) => {

@@ -15,6 +15,7 @@ import * as Haptics from 'expo-haptics';
 import { TodoAsyncService, AsyncTodo } from '../services/todoAsyncService';
 import { COLORS, RADIUS, SHADOWS, SPACING } from '../constants/theme';
 import { classifyAppError } from '../utils/errorHandler';
+import { confirmAction } from '../utils/confirmAction';
 import { APP_CONFIG } from '../config/env';
 
 interface TodoRowProps {
@@ -243,34 +244,30 @@ export const AsyncTodoList: React.FC = () => {
    * OPERASI TAMBAHAN: HAPUS TUGAS (Metode DELETE)
    */
   const handleDeleteTodo = useCallback((todo: AsyncTodo) => {
-    Alert.alert(
-      'Hapus Tugas Piket',
-      `Hapus tugas "${todo.title}" dari server REST API?`,
-      [
-        { text: 'Batal', style: 'cancel' },
-        {
-          text: 'Hapus',
-          style: 'destructive',
-          onPress: async () => {
-            try {
-              setDeletingId(todo.id);
-              await TodoAsyncService.deleteTodo(todo.id);
+    confirmAction({
+      title: 'Hapus Tugas Piket',
+      message: `Hapus tugas "${todo.title}" dari server REST API?`,
+      confirmLabel: 'Hapus',
+      cancelLabel: 'Batal',
+      destructive: true,
+      onConfirm: async () => {
+        try {
+          setDeletingId(todo.id);
+          await TodoAsyncService.deleteTodo(todo.id);
 
-              setTodos((prev) => prev.filter((item) => item.id !== todo.id));
+          setTodos((prev) => prev.filter((item) => item.id !== todo.id));
 
-              try {
-                Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
-              } catch {}
-            } catch (err: unknown) {
-              const handled = classifyAppError(err, 'AsyncTodoList:Delete');
-              Alert.alert(handled.userTitle, handled.userMessage);
-            } finally {
-              setDeletingId(null);
-            }
-          },
-        },
-      ]
-    );
+          try {
+            Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
+          } catch {}
+        } catch (err: unknown) {
+          const handled = classifyAppError(err, 'AsyncTodoList:Delete');
+          Alert.alert(handled.userTitle, handled.userMessage);
+        } finally {
+          setDeletingId(null);
+        }
+      },
+    });
   }, []);
 
   const completedCount = useMemo(() => todos.filter((t) => t.completed).length, [todos]);
