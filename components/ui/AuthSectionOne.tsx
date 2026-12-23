@@ -13,14 +13,14 @@ import {
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import { useAuth, DEMO_ACCOUNTS } from '../../context/AuthContext';
+import { useAuth } from '../../context/AuthContext';
 import { COLORS, RADIUS, SHADOWS, SPACING } from '../../constants/theme';
 
 export default function AuthSectionOne() {
   const router = useRouter();
-  const { login, quickLogin, rememberedEmail } = useAuth();
-  const [email, setEmail] = useState(() => rememberedEmail || 'erling@ruangkos.id');
-  const [password, setPassword] = useState('password123');
+  const { login, rememberedEmail } = useAuth();
+  const [email, setEmail] = useState(() => rememberedEmail || '');
+  const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [rememberMe, setRememberMe] = useState(true);
   const [agreeTerms, setAgreeTerms] = useState(true);
@@ -31,9 +31,6 @@ export default function AuthSectionOne() {
     if (rememberedEmail) {
       queueMicrotask(() => {
         setEmail(rememberedEmail);
-        if (['erling@ruangkos.id', 'rex@ruangkos.id', 'fiona@ruangkos.id'].includes(rememberedEmail)) {
-          setPassword('password123');
-        }
       });
     }
   }, [rememberedEmail]);
@@ -64,21 +61,11 @@ export default function AuthSectionOne() {
     }
   };
 
-  const handleQuickDemo = async (demoEmail: string, demoPassword: string) => {
-    setEmail(demoEmail);
-    setPassword(demoPassword);
-    setErrorMessage('');
-    setIsSubmitting(true);
-    const result = await quickLogin(demoEmail);
-    setIsSubmitting(false);
-
-    if (result.success) router.replace('/(tabs)');
-    else setErrorMessage(result.error || 'Gagal masuk');
-  };
-
-  const handleSocialMock = (provider: string) => {
-    setErrorMessage(`Fitur masuk dengan ${provider} tersimulasi. Menggunakan akun demo Erling Rascals.`);
-    void handleQuickDemo('erling@ruangkos.id', 'password123');
+  const handleProviderNotice = (provider: string) => {
+    Alert.alert(
+      `Masuk dengan ${provider}`,
+      'Silakan masuk menggunakan email & kata sandi yang sudah didaftarkan, atau pilih "Daftar Penghuni Baru" untuk membuat akun.'
+    );
   };
 
   return (
@@ -114,13 +101,13 @@ export default function AuthSectionOne() {
 
         <View style={styles.formCard}>
           <Text style={styles.heading}>Masuk ke Akun</Text>
-          <Text style={styles.subheading}>Pilih akun demo atau gunakan email terdaftar Anda</Text>
+          <Text style={styles.subheading}>Gunakan email dan kata sandi akun RuangKos Anda</Text>
 
           <View style={styles.socialRow}>
             <Pressable
               accessibilityRole="button"
               accessibilityLabel="Masuk menggunakan Biometrik atau Face ID"
-              onPress={() => handleSocialMock('Biometrik / Face ID')}
+              onPress={() => handleProviderNotice('Biometrik / Face ID')}
               style={styles.socialButton}
             >
               <Ionicons name="finger-print-outline" size={18} color={COLORS.primary} />
@@ -129,7 +116,7 @@ export default function AuthSectionOne() {
             <Pressable
               accessibilityRole="button"
               accessibilityLabel="Masuk menggunakan akun Google"
-              onPress={() => handleSocialMock('Google')}
+              onPress={() => handleProviderNotice('Google')}
               style={styles.socialButton}
             >
               <Ionicons name="logo-google" size={18} color="#EA4335" />
@@ -138,7 +125,7 @@ export default function AuthSectionOne() {
             <Pressable
               accessibilityRole="button"
               accessibilityLabel="Masuk menggunakan akun Apple"
-              onPress={() => handleSocialMock('Apple')}
+              onPress={() => handleProviderNotice('Apple')}
               style={styles.socialButton}
             >
               <Ionicons name="logo-apple" size={20} color={COLORS.text} />
@@ -184,7 +171,7 @@ export default function AuthSectionOne() {
               onPress={() =>
                 Alert.alert(
                   'Lupa Kata Sandi',
-                  'Hubungi Ketua Kos atau gunakan salah satu akun demo RuangKos (kata sandi: password123) untuk masuk.'
+                  'Silakan hubungi Ketua Kos untuk reset akses atau daftarkan akun penghuni baru RuangKos.'
                 )
               }
             >
@@ -267,28 +254,6 @@ export default function AuthSectionOne() {
               <Text style={styles.registerLink}>Daftar Penghuni Baru</Text>
             </Pressable>
           </View>
-        </View>
-
-        <View style={styles.demoCard}>
-          <Text style={styles.demoTitle}>Akun Uji Coba Demo (1-Klik):</Text>
-          <Text style={styles.demoSubtitle}>Pilih akun untuk masuk dengan peran berbeda</Text>
-          {DEMO_ACCOUNTS.map((account) => (
-            <Pressable
-              key={account.user.id}
-              disabled={isSubmitting}
-              onPress={() => void handleQuickDemo(account.user.email, 'password123')}
-              style={({ pressed }) => [styles.demoItem, pressed && styles.pressed]}
-            >
-              <View style={[styles.demoAvatar, { backgroundColor: account.user.avatarColor }]}>
-                <Text style={styles.demoAvatarText}>{account.user.name[0]}</Text>
-              </View>
-              <View style={styles.demoInfo}>
-                <Text style={styles.demoName}>{account.user.name}</Text>
-                <Text style={styles.demoRole}>{account.user.role} • {account.user.roomNumber}</Text>
-              </View>
-              <Ionicons name="arrow-forward-circle" size={22} color={COLORS.primary} />
-            </Pressable>
-          ))}
         </View>
       </ScrollView>
     </KeyboardAvoidingView>
@@ -412,28 +377,5 @@ const styles = StyleSheet.create({
   loginButtonText: { color: '#FFFFFF', fontSize: 14, fontWeight: '700' },
   registerRow: { flexDirection: 'row', justifyContent: 'center', flexWrap: 'wrap', marginTop: SPACING.md },
   registerLink: { color: COLORS.primary, fontSize: 11, fontWeight: '700' },
-  demoCard: {
-    backgroundColor: COLORS.surface,
-    borderRadius: RADIUS.xl,
-    borderWidth: 1,
-    borderColor: COLORS.surfaceBorder,
-    padding: SPACING.md,
-    marginTop: SPACING.md,
-  },
-  demoTitle: { color: COLORS.text, fontSize: 13, fontWeight: '800' },
-  demoSubtitle: { color: COLORS.textSecondary, fontSize: 11, marginTop: 3, marginBottom: SPACING.sm },
-  demoItem: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    borderTopWidth: 1,
-    borderTopColor: COLORS.surfaceBorder,
-    paddingVertical: 10,
-    gap: 10,
-  },
-  demoAvatar: { width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center' },
-  demoAvatarText: { color: '#FFFFFF', fontSize: 14, fontWeight: '800' },
-  demoInfo: { flex: 1 },
-  demoName: { color: COLORS.text, fontSize: 12, fontWeight: '700' },
-  demoRole: { color: COLORS.textSecondary, fontSize: 10, marginTop: 2 },
   pressed: { opacity: 0.75 },
 });

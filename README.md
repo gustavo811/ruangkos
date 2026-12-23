@@ -40,7 +40,7 @@ npm run build:ios:prod          # IPA iOS
 ```
 
 ### Agenda Final Demo Presentasi RuangKos (01–06)
-1. **01 · Run production app** — Jalankan build RuangKos (`v1.0.0`, `com.ruangkos.app`), masuk akun demo (`erling@ruangkos.id` / `password123`), dan buka tab **Beranda**.
+1. **01 · Run production app** — Jalankan build RuangKos (`v1.0.0`, `com.ruangkos.app`), masuk menggunakan akun terdaftar (atau daftar penghuni baru), dan buka tab **Beranda**.
 2. **02 · Show navigation & UI** — Tunjukkan perpindahan seluruh tab navigasi, tema Light/Dark persisten di **Riwayat & Pengaturan**, serta preview adaptif Smartphone/Tablet & Safe Area di **Kesiapan Rilis & Build → UI & Error**.
 3. **03 · Demonstrate error handling** — Uji simulator 4 skenario error (`Network Timeout`, `API Failure`, `Invalid Response`, `Unexpected State`) dan tombol recovery pada `ErrorBoundary` di **Kesiapan Rilis & Build → UI & Error**.
 4. **04 · Show validation result** — Tunjukkan bukti uji keamanan (**Avatar Header → tab Audit → Jalankan 5 Skenario Security Test**), fitur perangkat (**Jadwal** goyang HP acak piket & **Lokasi** GPS/Peta), serta checklist **QA & Sprint 12**.
@@ -158,8 +158,5 @@ Aplikasi dilengkapi dengan modul sensor akselerometer real-time yang membaca per
 - **Task 03B (Geofencing Area Kos):** Zona radius kos (`Circle` pada peta) dengan deteksi event `ENTER` / `EXIT` dan notifikasi pengingat tugas piket kos otomatis + fitur simulasi masuk/keluar area.
 - **Akses Pengujian:** Buka tab **Lokasi** di navigasi bawah atau tombol cepat **Lokasi Kos** di Beranda.
 
-## Akun Demo Siap Pakai (1-Klik):
-- **Ketua Kos:** `erling@ruangkos.id` / `password123` (Erling Rascals)
-- **Penghuni 1:** `rex@ruangkos.id` / `password123` (Rex)
-- **Penghuni 2:** `fiona@ruangkos.id` / `password123` (Fiona)
-- Atau daftar akun baru lewat tombol **"Daftar Penghuni Baru"**.
+## Pendaftaran Akun Penghuni
+- Daftar akun baru melalui tombol **"Daftar Penghuni Baru"** pada halaman Login, lalu masuk menggunakan email dan kata sandi yang sudah dibuat.

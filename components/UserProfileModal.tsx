@@ -14,10 +14,11 @@ import {
   View,
 } from 'react-native';
 import { COLORS, RADIUS, SHADOWS, SPACING } from '../constants/theme';
-import { DEMO_ACCOUNTS, useAuth } from '../context/AuthContext';
+import { useAuth } from '../context/AuthContext';
 import { useApp } from '../context/AppContext';
 import { ApiLogItem, StorageAuditItem } from '../types';
 import { ApiService, subscribeApiLogs } from '../services/apiService';
+import { hashPassword } from '../services/jwtService';
 import { LocalStorage, SecureStorage, STORAGE_KEYS } from '../services/storageService';
 
 interface UserProfileModalProps {
@@ -27,7 +28,7 @@ interface UserProfileModalProps {
 
 export const UserProfileModal: React.FC<UserProfileModalProps> = ({ visible, onClose }) => {
   const router = useRouter();
-  const { user, token, decodedToken, logout, quickLogin, updateProfile, refreshSecurityAudit } = useAuth();
+  const { user, token, decodedToken, logout, updateProfile, refreshSecurityAudit } = useAuth();
   const { triggerNotification, updateSettings, themeColors } = useApp();
 
   const [activeTab, setActiveTab] = useState<'profile' | 'storage' | 'jwt'>('profile');
@@ -123,20 +124,36 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({ visible, onC
   const handleRunSecurityTestMatrix = async () => {
     setIsRunningSecurityTests(true);
     try {
-      const accounts =
-        (await LocalStorage.getObject<any[]>(STORAGE_KEYS.LOCAL_REGISTERED_USERS)) ||
-        DEMO_ACCOUNTS;
+      const storedAccounts =
+        (await LocalStorage.getObject<any[]>(STORAGE_KEYS.LOCAL_REGISTERED_USERS)) || [];
+      const testEmail = user?.email || 'security-check@ruangkos.id';
+      const ephemeralSecret = `rk-check-${Date.now()}`;
+      const sandboxAccounts = [
+        {
+          user: user || {
+            id: 'security-probe',
+            name: 'Security Probe',
+            email: testEmail,
+            role: 'Penghuni' as const,
+            roomNumber: 'Kamar Uji',
+            kosName: 'RuangKos',
+            avatarColor: COLORS.primary,
+            createdAt: new Date().toISOString(),
+          },
+          passwordHash: hashPassword(ephemeralSecret),
+        },
+      ];
 
       // 1. Credential benar -> LOGIN_SUCCESS
       const validRes = await ApiService.login(
-        { email: 'erling@ruangkos.id', password: 'password123', rememberMe: true },
-        accounts
+        { email: testEmail, password: ephemeralSecret, rememberMe: false },
+        sandboxAccounts
       );
 
       // 2. Credential salah -> LOGIN_FAILED
       const wrongRes = await ApiService.login(
-        { email: 'erling@ruangkos.id', password: 'salah_password', rememberMe: false },
-        accounts
+        { email: testEmail, password: 'salah_password', rememberMe: false },
+        sandboxAccounts
       );
 
       // 3. Input kosong -> VALIDATION_ERROR
@@ -147,7 +164,7 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({ visible, onC
 
       // 5. Sensitive data -> PROTECTED (SecureStore terisi & tidak ada password plaintext di AsyncStorage)
       const secToken = await SecureStorage.getItem(STORAGE_KEYS.SECURE_TOKEN);
-      const hasPlaintextPassword = accounts.some((acc) => typeof acc?.password === 'string');
+      const hasPlaintextPassword = storedAccounts.some((acc) => typeof acc?.password === 'string');
 
       setSecurityMatrix([
         {
@@ -192,11 +209,6 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({ visible, onC
     } finally {
       setIsRunningSecurityTests(false);
     }
-  };
-
-  const handleSwitchAccount = async (email: string) => {
-    await quickLogin(email);
-    loadAudit();
   };
 
   const handleTestEndpoint = async (type: 'menu_utama' | 'tasks' | 'unauthorized') => {
@@ -429,46 +441,6 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({ visible, onC
                       <Text style={styles.lifecycleNavBtnText}>Lifecycle</Text>
                     </Pressable>
                   </View>
-                </View>
-
-                {/* Quick Switch Demo Account */}
-                <View style={styles.sectionCard}>
-                  <Text style={styles.sectionCardTitle}>⚡ Ganti Akun Penguji (1-Klik)</Text>
-                  <Text style={styles.sectionCardSub}>
-                    Beralih akun untuk menguji fitur dengan peran berbeda:
-                  </Text>
-
-                  {DEMO_ACCOUNTS.map((acc) => {
-                    const isCurrent = acc.user.email.toLowerCase() === user.email.toLowerCase();
-                    return (
-                      <Pressable
-                        key={acc.user.id}
-                        onPress={() => !isCurrent && handleSwitchAccount(acc.user.email)}
-                        style={({ pressed }) => [
-                          styles.switchItem,
-                          isCurrent && styles.switchItemActive,
-                          pressed && { opacity: 0.7 },
-                        ]}
-                      >
-                        <View style={[styles.switchAvatar, { backgroundColor: acc.user.avatarColor }]}>
-                          <Text style={styles.switchAvatarText}>{acc.user.name[0]}</Text>
-                        </View>
-                        <View style={{ flex: 1 }}>
-                          <Text style={styles.switchName}>
-                            {acc.user.name} {isCurrent && ' (Aktif)'}
-                          </Text>
-                          <Text style={styles.switchRole}>
-                            {acc.user.role} • {acc.user.roomNumber}
-                          </Text>
-                        </View>
-                        {isCurrent ? (
-                          <Ionicons name="checkmark-circle" size={20} color={COLORS.secondary} />
-                        ) : (
-                          <Text style={styles.switchAction}>Pilih</Text>
-                        )}
-                      </Pressable>
-                    );
-                  })}
                 </View>
 
                 {/* Logout Button */}

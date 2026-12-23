@@ -5,50 +5,23 @@ import { SecureStorage, LocalStorage, STORAGE_KEYS, getStorageAudit } from '../s
 import { ApiService } from '../services/apiService';
 import { decodeJwt, hashPassword, verifyJwt } from '../services/jwtService';
 
-export const DEMO_ACCOUNTS = [
-  {
-    user: {
-      id: 'user-erling',
-      name: 'Erling Rascals',
-      email: 'erling@ruangkos.id',
-      role: 'Ketua Kos' as const,
-      roomNumber: 'Kamar 101',
-      kosName: 'RuangKos Melati 21',
-      avatarColor: '#6C5CE7',
-      phone: '081234567890',
-      createdAt: '2026-09-01T00:00:00.000Z',
-    },
-    passwordHash: hashPassword('password123'),
-  },
-  {
-    user: {
-      id: 'user-rex',
-      name: 'Rex',
-      email: 'rex@ruangkos.id',
-      role: 'Penghuni' as const,
-      roomNumber: 'Kamar 102',
-      kosName: 'RuangKos Melati 21',
-      avatarColor: '#00B894',
-      phone: '082198765432',
-      createdAt: '2026-09-05T00:00:00.000Z',
-    },
-    passwordHash: hashPassword('password123'),
-  },
-  {
-    user: {
-      id: 'user-fiona',
-      name: 'Fiona',
-      email: 'fiona@ruangkos.id',
-      role: 'Penghuni' as const,
-      roomNumber: 'Kamar 203',
-      kosName: 'RuangKos Melati 21',
-      avatarColor: '#FF7675',
-      phone: '085711223344',
-      createdAt: '2026-09-10T00:00:00.000Z',
-    },
-    passwordHash: hashPassword('password123'),
-  },
-];
+const LEGACY_DEMO_IDS = new Set([
+  'user-budi',
+  'user-agus',
+  'user-siti',
+  'user-erling',
+  'user-rex',
+  'user-fiona',
+]);
+
+const LEGACY_DEMO_EMAILS = new Set([
+  'budi@ruangkos.id',
+  'agus@ruangkos.id',
+  'siti@ruangkos.id',
+  'erling@ruangkos.id',
+  'rex@ruangkos.id',
+  'fiona@ruangkos.id',
+]);
 
 interface AuthContextType {
   user: AuthUser | null;
@@ -60,7 +33,6 @@ interface AuthContextType {
   login: (credentials: LoginCredentials) => Promise<{ success: boolean; error?: string }>;
   register: (credentials: RegisterCredentials) => Promise<{ success: boolean; error?: string }>;
   logout: () => Promise<void>;
-  quickLogin: (email: string) => Promise<{ success: boolean; error?: string }>;
   updateProfile: (
     updates: Partial<Pick<AuthUser, 'name' | 'roomNumber' | 'kosName' | 'phone'>>
   ) => Promise<AuthUser | null>;
@@ -88,48 +60,42 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       );
       const customAccounts = (existingAccounts || [])
         .filter(
-          (account) => ![
-            'user-budi',
-            'user-agus',
-            'user-siti',
-            'user-erling',
-            'user-rex',
-            'user-fiona',
-          ].includes(account.user.id),
+          (account) =>
+            account?.user &&
+            !LEGACY_DEMO_IDS.has(account.user.id) &&
+            !LEGACY_DEMO_EMAILS.has(String(account.user.email || '').toLowerCase()),
         )
         .map((account) => ({
           user: account.user,
           passwordHash:
             account.passwordHash ||
-            (account.password ? hashPassword(String(account.password)) : hashPassword('password123')),
+            (account.password ? hashPassword(String(account.password)) : ''),
         }));
       await LocalStorage.setObject(
         STORAGE_KEYS.LOCAL_REGISTERED_USERS,
-        [...DEMO_ACCOUNTS, ...customAccounts],
+        customAccounts,
       );
 
-      let savedEmail = await LocalStorage.getItem(STORAGE_KEYS.LOCAL_REMEMBER_EMAIL);
-      if (savedEmail === 'budi@ruangkos.id') savedEmail = 'erling@ruangkos.id';
-      if (savedEmail === 'agus@ruangkos.id') savedEmail = 'rex@ruangkos.id';
-      if (savedEmail === 'siti@ruangkos.id') savedEmail = 'fiona@ruangkos.id';
-      if (savedEmail) {
-        await LocalStorage.setItem(STORAGE_KEYS.LOCAL_REMEMBER_EMAIL, savedEmail);
+      const savedEmail = await LocalStorage.getItem(STORAGE_KEYS.LOCAL_REMEMBER_EMAIL);
+      if (savedEmail && LEGACY_DEMO_EMAILS.has(savedEmail.toLowerCase())) {
+        await LocalStorage.deleteItem(STORAGE_KEYS.LOCAL_REMEMBER_EMAIL);
+        setRememberedEmail('');
+      } else if (savedEmail) {
         setRememberedEmail(savedEmail);
       }
 
       const secureToken = await SecureStorage.getItem(STORAGE_KEYS.SECURE_TOKEN);
       let storedUser = await LocalStorage.getObject<AuthUser>(STORAGE_KEYS.LOCAL_USER);
-      if (storedUser) {
-        if (storedUser.email === 'budi@ruangkos.id' || storedUser.id === 'user-budi') {
-          storedUser = DEMO_ACCOUNTS[0].user;
-          await LocalStorage.setObject(STORAGE_KEYS.LOCAL_USER, storedUser);
-        } else if (storedUser.email === 'agus@ruangkos.id' || storedUser.id === 'user-agus') {
-          storedUser = DEMO_ACCOUNTS[1].user;
-          await LocalStorage.setObject(STORAGE_KEYS.LOCAL_USER, storedUser);
-        } else if (storedUser.email === 'siti@ruangkos.id' || storedUser.id === 'user-siti') {
-          storedUser = DEMO_ACCOUNTS[2].user;
-          await LocalStorage.setObject(STORAGE_KEYS.LOCAL_USER, storedUser);
-        }
+      if (
+        storedUser &&
+        (LEGACY_DEMO_IDS.has(storedUser.id) ||
+          LEGACY_DEMO_EMAILS.has(String(storedUser.email || '').toLowerCase()))
+      ) {
+        storedUser = null;
+        await SecureStorage.deleteItem(STORAGE_KEYS.SECURE_TOKEN);
+        await SecureStorage.deleteItem(STORAGE_KEYS.SECURE_CREDENTIALS);
+        await SecureStorage.deleteItem(STORAGE_KEYS.SECURE_SESSION_ID);
+        await LocalStorage.deleteItem(STORAGE_KEYS.LOCAL_USER);
       }
 
       // Validasi token JWT yang tersimpan
@@ -182,8 +148,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     try {
       const cleanEmail = email.trim().toLowerCase();
       const accounts =
-        (await LocalStorage.getObject<any[]>(STORAGE_KEYS.LOCAL_REGISTERED_USERS)) ||
-        DEMO_ACCOUNTS;
+        (await LocalStorage.getObject<any[]>(STORAGE_KEYS.LOCAL_REGISTERED_USERS)) || [];
 
       // Akses Endpoint POST /api/v1/auth/login untuk autentikasi dan penerbitan JWT Token
       const apiRes = await ApiService.login({ email: cleanEmail, password, rememberMe }, accounts);
@@ -235,8 +200,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     try {
       const cleanEmail = data.email.trim().toLowerCase();
       const accounts =
-        (await LocalStorage.getObject<any[]>(STORAGE_KEYS.LOCAL_REGISTERED_USERS)) ||
-        DEMO_ACCOUNTS;
+        (await LocalStorage.getObject<any[]>(STORAGE_KEYS.LOCAL_REGISTERED_USERS)) || [];
 
       // Akses Endpoint POST /api/v1/auth/register
       const apiRes = await ApiService.register(data, accounts);
@@ -281,9 +245,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       };
     }
   };
-
-  const quickLogin = async (email: string) =>
-    login({ email, password: 'password123', rememberMe: true });
 
   /**
    * Ketentuan 2 & 3:
@@ -337,7 +298,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     await LocalStorage.setObject(STORAGE_KEYS.LOCAL_USER, updatedUser);
 
     const accounts =
-      (await LocalStorage.getObject<any[]>(STORAGE_KEYS.LOCAL_REGISTERED_USERS)) || DEMO_ACCOUNTS;
+      (await LocalStorage.getObject<any[]>(STORAGE_KEYS.LOCAL_REGISTERED_USERS)) || [];
     const updatedAccounts = accounts.map((acc) =>
       acc.user.id === updatedUser.id ? { ...acc, user: updatedUser } : acc
     );
@@ -374,7 +335,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         login,
         register,
         logout,
-        quickLogin,
         updateProfile,
         rehydrateUserFromStorage,
         refreshSecurityAudit,
