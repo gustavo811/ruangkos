@@ -160,12 +160,16 @@ export const SensorProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   useEffect(() => {
     let isMounted = true;
     const checkAvailability = async () => {
+      if (Platform.OS === 'web') {
+        if (isMounted) setIsSensorAvailable(false);
+        return;
+      }
       try {
         const available = await Accelerometer.isAvailableAsync();
         if (isMounted) {
           setIsSensorAvailable(available);
           if (!available) {
-            console.log('Hardware Accelerometer not available or on Web. Simulation mode ready.');
+            console.log('Hardware Accelerometer not available. Simulation mode ready.');
           }
         }
       } catch (err) {
@@ -183,7 +187,11 @@ export const SensorProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   // Update sensor interval
   const setUpdateIntervalMs = (ms: number) => {
     setUpdateIntervalState(ms);
-    Accelerometer.setUpdateInterval(ms);
+    if (Platform.OS !== 'web' && isSensorAvailable) {
+      try {
+        Accelerometer.setUpdateInterval(ms);
+      } catch {}
+    }
   };
 
   // Helper to trigger vibration and haptic feedback
@@ -328,13 +336,12 @@ export const SensorProvider: React.FC<{ children: React.ReactNode }> = ({ childr
 
   // Accelerometer subscription effect
   useEffect(() => {
-    if (!isActive) return;
+    if (!isActive || Platform.OS === 'web' || !isSensorAvailable) return;
 
     let subscription: { remove: () => void } | null = null;
 
-    Accelerometer.setUpdateInterval(updateInterval);
-
     try {
+      Accelerometer.setUpdateInterval(updateInterval);
       subscription = Accelerometer.addListener((reading) => {
         processReading(reading);
       });
@@ -350,7 +357,7 @@ export const SensorProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       if (vibrationTimeoutRef.current) clearTimeout(vibrationTimeoutRef.current);
       if (simulationIntervalRef.current) clearInterval(simulationIntervalRef.current);
     };
-  }, [isActive, updateInterval]);
+  }, [isActive, isSensorAvailable, updateInterval]);
 
   // Toggle sensor listening
   const toggleSensor = () => {

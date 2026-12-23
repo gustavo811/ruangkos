@@ -8,6 +8,7 @@ import {
   ScrollView,
   Vibration,
   Switch,
+  Platform,
 } from 'react-native';
 import { Accelerometer } from 'expo-sensors';
 import { Ionicons } from '@expo/vector-icons';
@@ -59,6 +60,10 @@ export const SensorMotionModal: React.FC<SensorMotionModalProps> = ({
 
     const startListening = async () => {
       try {
+        if (Platform.OS === 'web') {
+          if (isMounted) setIsAvailable(false);
+          return;
+        }
         const available = await Accelerometer.isAvailableAsync();
         if (isMounted) setIsAvailable(available);
 

@@ -94,6 +94,20 @@ interface NotificationContextType {
 
 const NotificationContext = createContext<NotificationContextType | undefined>(undefined);
 
+const NativeColdStartNotificationWatcher: React.FC<{
+  onResponse: (response: Notifications.NotificationResponse) => void;
+}> = ({ onResponse }) => {
+  const lastResponse = Notifications.useLastNotificationResponse();
+
+  useEffect(() => {
+    if (lastResponse) {
+      onResponse(lastResponse);
+    }
+  }, [lastResponse, onResponse]);
+
+  return null;
+};
+
 const SEED_ANNOUNCEMENTS: PushNotificationRecord[] = [
   {
     id: 'ann-welcome-ruangkos',
@@ -352,44 +366,46 @@ export const NotificationProvider: React.FC<{ children: React.ReactNode }> = ({ 
     };
   }, [navigateFromNotificationRecord, persistNotifications, settings.hapticEnabled, triggerNotification]);
 
-  // Step 7 (Cold Start): Handle notification tap if app was launched from a closed state
-  const lastNotificationResponse = Notifications.useLastNotificationResponse();
-  useEffect(() => {
-    if (Platform.OS === 'web' || !lastNotificationResponse) return;
-    const reqId = lastNotificationResponse.notification.request.identifier;
-    if (handledResponseIdsRef.current.has(reqId)) return;
-    handledResponseIdsRef.current.add(reqId);
+  // Step 7 (Cold Start): Handle notification tap if app was launched from a closed state (native only)
+  const handleColdStartResponse = useCallback(
+    (lastNotificationResponse: Notifications.NotificationResponse) => {
+      if (Platform.OS === 'web') return;
+      const reqId = lastNotificationResponse.notification.request.identifier;
+      if (handledResponseIdsRef.current.has(reqId)) return;
+      handledResponseIdsRef.current.add(reqId);
 
-    const content = lastNotificationResponse.notification.request.content;
-    const payload = (content.data || {}) as Record<string, any>;
-    const announcementId =
-      typeof payload.announcementId === 'string'
-        ? payload.announcementId
-        : `ann-${Date.now()}`;
-    const targetRoute =
-      typeof payload.targetRoute === 'string'
-        ? payload.targetRoute
-        : `/announcement/${announcementId}`;
-    const category = (payload.category as NotificationCategory) || 'pengumuman';
+      const content = lastNotificationResponse.notification.request.content;
+      const payload = (content.data || {}) as Record<string, any>;
+      const announcementId =
+        typeof payload.announcementId === 'string'
+          ? payload.announcementId
+          : `ann-${Date.now()}`;
+      const targetRoute =
+        typeof payload.targetRoute === 'string'
+          ? payload.targetRoute
+          : `/announcement/${announcementId}`;
+      const category = (payload.category as NotificationCategory) || 'pengumuman';
 
-    const existing = notificationsRef.current.find((n) => n.id === announcementId);
-    const record: PushNotificationRecord = existing || {
-      id: announcementId,
-      title: content.title || 'Pengumuman RuangKos',
-      subtitle: content.subtitle || undefined,
-      body: content.body || 'Detail notifikasi RuangKos.',
-      category,
-      sender: typeof payload.sender === 'string' ? payload.sender : 'Server RuangKos',
-      targetRoute,
-      data: payload,
-      deliveryChannel: 'local_notification',
-      receivedAt: new Date().toISOString(),
-      isRead: true,
-    };
+      const existing = notificationsRef.current.find((n) => n.id === announcementId);
+      const record: PushNotificationRecord = existing || {
+        id: announcementId,
+        title: content.title || 'Pengumuman RuangKos',
+        subtitle: content.subtitle || undefined,
+        body: content.body || 'Detail notifikasi RuangKos.',
+        category,
+        sender: typeof payload.sender === 'string' ? payload.sender : 'Server RuangKos',
+        targetRoute,
+        data: payload,
+        deliveryChannel: 'local_notification',
+        receivedAt: new Date().toISOString(),
+        isRead: true,
+      };
 
-    setHasReceivedNotification(true);
-    navigateFromNotificationRecord(record);
-  }, [lastNotificationResponse, navigateFromNotificationRecord]);
+      setHasReceivedNotification(true);
+      navigateFromNotificationRecord(record);
+    },
+    [navigateFromNotificationRecord]
+  );
 
   const refreshPermissionStatus = useCallback(async () => {
     const status = await getNotificationPermissionStatus();
@@ -704,6 +720,9 @@ export const NotificationProvider: React.FC<{ children: React.ReactNode }> = ({ 
         resetDemoState,
       }}
     >
+      {Platform.OS !== 'web' ? (
+        <NativeColdStartNotificationWatcher onResponse={handleColdStartResponse} />
+      ) : null}
       {children}
     </NotificationContext.Provider>
   );
