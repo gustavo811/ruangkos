@@ -39,6 +39,14 @@ npm run build:android:prod      # AAB Google Play
 npm run build:ios:prod          # IPA iOS
 ```
 
+### Agenda Final Demo Presentasi RuangKos (01–06)
+1. **01 · Run production app** — Jalankan build RuangKos (`v1.0.0`, `com.ruangkos.app`), masuk akun demo (`erling@ruangkos.id` / `password123`), dan buka tab **Beranda**.
+2. **02 · Show navigation & UI** — Tunjukkan perpindahan seluruh tab navigasi, tema Light/Dark persisten di **Riwayat & Pengaturan**, serta preview adaptif Smartphone/Tablet & Safe Area di **Kesiapan Rilis & Build → UI & Error**.
+3. **03 · Demonstrate error handling** — Uji simulator 4 skenario error (`Network Timeout`, `API Failure`, `Invalid Response`, `Unexpected State`) dan tombol recovery pada `ErrorBoundary` di **Kesiapan Rilis & Build → UI & Error**.
+4. **04 · Show validation result** — Tunjukkan bukti uji keamanan (**Avatar Header → tab Audit → Jalankan 5 Skenario Security Test**), fitur perangkat (**Jadwal** goyang HP acak piket & **Lokasi** GPS/Peta), serta checklist **QA & Sprint 12**.
+5. **05 · Show release configuration** — Jelaskan pemisahan environment (`config/env.ts`, `.env.example`, `eas.json`), permission (`app.json`), audit otomatis 5/5, serta masking token log di **Kesiapan Rilis & Build → Env & Security**.
+6. **06 · Present build artifact** — Tunjukkan konfigurasi profil APK/AAB/IPA di `eas.json` (tab **Build & ID**) serta file APK/AAB/IPA yang telah dibangun dari `npm run build:android:preview` / `npm run build:android:prod`.
+
 ## Performance Optimization & Memory Management (Sprint 11)
 
 Aplikasi mengimplementasikan optimasi performa rendering, manajemen data & gambar, serta pencegahan memory leak untuk alur kerja **RuangKos**:

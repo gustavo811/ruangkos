@@ -67,6 +67,67 @@ const DONE_CHECKLIST_ITEMS = [
   'Demo release candidate & bukti pengujian tersedia.',
 ];
 
+interface DemoAgendaItem {
+  num: string;
+  title: string;
+  desc: string;
+  color: string;
+  actionLabel: string;
+  targetTab?: SectionTab;
+  targetRoute?: string;
+}
+
+const DEMO_AGENDA_ITEMS: DemoAgendaItem[] = [
+  {
+    num: '01',
+    title: 'Run production app',
+    desc: 'Jalankan RuangKos dari hasil production/preview build.',
+    color: '#087CC5',
+    actionLabel: 'Buka Beranda',
+    targetRoute: '/(tabs)',
+  },
+  {
+    num: '02',
+    title: 'Show navigation & UI',
+    desc: 'Tunjukkan navigasi tabs, Light/Dark mode, & layout adaptif.',
+    color: '#7C3AED',
+    actionLabel: 'Preview UI',
+    targetTab: 'ui-error',
+  },
+  {
+    num: '03',
+    title: 'Demonstrate error handling',
+    desc: 'Simulasikan satu skenario error & jalur recovery ErrorBoundary.',
+    color: '#D97706',
+    actionLabel: 'Lab Error',
+    targetTab: 'ui-error',
+  },
+  {
+    num: '04',
+    title: 'Show validation result',
+    desc: 'Tampilkan bukti QA, 5 Security Test, sensor jadwal & peta.',
+    color: '#059669',
+    actionLabel: 'Tab Sensor',
+    targetRoute: '/(tabs)/sensor',
+  },
+  {
+    num: '05',
+    title: 'Show release configuration',
+    desc: 'Jelaskan env separation, permission app.json, & masked logging.',
+    color: '#087CC5',
+    actionLabel: 'Env & Security',
+    targetTab: 'env-sec',
+  },
+  {
+    num: '06',
+    title: 'Present build artifact',
+    desc: 'Tunjukkan konfigurasi APK/AAB/IPA (eas.json) & jalankan hasil build.',
+    color: '#7C3AED',
+    actionLabel: 'Build & ID',
+    targetTab: 'build-id',
+  },
+];
+
 const CrashProbe: React.FC = () => (
   <View style={probeStyles.healthyBox}>
     <Ionicons name="checkmark-circle" size={18} color={COLORS.success} />
@@ -969,6 +1030,72 @@ export default function ReleaseReadinessScreen() {
         {/* TAB 4: QA & SPRINT 12 */}
         {activeTab === 'qa-done' && (
           <View style={styles.sectionGap}>
+            {/* Agenda Final Demo (01 - 06) */}
+            <View
+              style={[
+                styles.card,
+                {
+                  backgroundColor: themeColors.surface,
+                  borderColor: themeColors.surfaceBorder,
+                },
+              ]}
+            >
+              <Text style={[styles.cardKicker, { color: COLORS.primary }]}>
+                AGENDA FINAL DEMO · RUANGKOS
+              </Text>
+              <Text style={[styles.cardTitle, { color: themeColors.text }]}>
+                6 Langkah Presentasi Release Candidate
+              </Text>
+              <Text style={[styles.cardDesc, { color: themeColors.textSecondary }]}>
+                Ketuk setiap langkah di bawah untuk langsung melompat ke layar atau fitur RuangKos saat presentasi berlangsung.
+              </Text>
+
+              <View style={styles.agendaGrid}>
+                {DEMO_AGENDA_ITEMS.map((agenda) => (
+                  <Pressable
+                    key={agenda.num}
+                    onPress={() => {
+                      if (agenda.targetTab) {
+                        setActiveTab(agenda.targetTab);
+                      } else if (agenda.targetRoute) {
+                        router.push(agenda.targetRoute as any);
+                      }
+                    }}
+                    style={({ pressed }) => [
+                      styles.agendaCard,
+                      {
+                        backgroundColor: themeColors.surfaceMuted,
+                        borderColor: themeColors.surfaceBorder,
+                      },
+                      pressed && styles.pressed,
+                    ]}
+                  >
+                    <View style={styles.agendaHeader}>
+                      <View
+                        style={[
+                          styles.agendaBadge,
+                          { backgroundColor: `${agenda.color}20` },
+                        ]}
+                      >
+                        <Text style={[styles.agendaNum, { color: agenda.color }]}>
+                          {agenda.num}
+                        </Text>
+                      </View>
+                      <Text style={[styles.agendaAction, { color: agenda.color }]}>
+                        {agenda.actionLabel} →
+                      </Text>
+                    </View>
+                    <Text style={[styles.agendaTitle, { color: themeColors.text }]}>
+                      {agenda.title}
+                    </Text>
+                    <Text style={[styles.agendaDesc, { color: themeColors.textSecondary }]}>
+                      {agenda.desc}
+                    </Text>
+                  </Pressable>
+                ))}
+              </View>
+            </View>
+
             {/* Final QA Validation */}
             <View
               style={[
@@ -1509,5 +1636,41 @@ const styles = StyleSheet.create({
   },
   pressed: {
     opacity: 0.7,
+  },
+  agendaGrid: {
+    gap: 8,
+  },
+  agendaCard: {
+    borderWidth: 1,
+    borderRadius: RADIUS.lg,
+    padding: 12,
+    gap: 4,
+  },
+  agendaHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 2,
+  },
+  agendaBadge: {
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: RADIUS.sm,
+  },
+  agendaNum: {
+    fontSize: 11,
+    fontWeight: '900',
+  },
+  agendaAction: {
+    fontSize: 11,
+    fontWeight: '800',
+  },
+  agendaTitle: {
+    fontSize: 13,
+    fontWeight: '800',
+  },
+  agendaDesc: {
+    fontSize: 11,
+    lineHeight: 16,
   },
 });
