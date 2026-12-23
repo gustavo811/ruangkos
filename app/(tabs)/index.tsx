@@ -14,6 +14,7 @@ import { CleanlinessProgressCard } from '../../components/CleanlinessProgressCar
 import { SensorMonitorCard } from '../../components/SensorMonitorCard';
 import { TaskCard } from '../../components/TaskCard';
 import { AddTaskModal } from '../../components/AddTaskModal';
+import { UserProfileModal } from '../../components/UserProfileModal';
 import { ApiStateView } from '../../components/ui/ApiStateView';
 import { useApp } from '../../context/AppContext';
 import { useAuth } from '../../context/AuthContext';
@@ -66,6 +67,7 @@ export default function HomeScreen() {
   const { metrics, recordRender } = usePerformance();
   recordRender('HomeScreen');
   const [modalVisible, setModalVisible] = useState(false);
+  const [profileModalVisible, setProfileModalVisible] = useState(false);
 
   // Real API Request Handler dengan try-catch-finally, timeout, dan offline handling otomatis
   const fetchDashboardApi = useCallback(async (): Promise<DashboardResponseData> => {
@@ -183,10 +185,14 @@ export default function HomeScreen() {
           emptyActionLabel="Segarkan Beranda"
         >
           {/* Global State Greeting Banner (Synced with Profile & Settings) */}
-          <View
-            style={[
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Buka Profil, Token JWT, dan Audit Keamanan"
+            onPress={() => setProfileModalVisible(true)}
+            style={({ pressed }) => [
               styles.greetingCard,
               { backgroundColor: themeColors.surface, borderColor: themeColors.surfaceBorder },
+              pressed && styles.pressed,
             ]}
           >
             <View style={[styles.greetingAvatar, { backgroundColor: user?.avatarColor || COLORS.primary }]}>
@@ -197,7 +203,7 @@ export default function HomeScreen() {
                 Halo, {user?.name || 'Penghuni Kos'}!
               </Text>
               <Text style={[styles.greetingSub, { color: themeColors.textSecondary }]}>
-                {user?.role || 'Penghuni'} • {user?.roomNumber || 'Kamar'} • {user?.kosName || 'RuangKos'}
+                {user?.role || 'Penghuni'} • {user?.roomNumber || 'Kamar'} • Ketuk untuk Profil & JWT
               </Text>
             </View>
             <View style={styles.themePill}>
@@ -210,7 +216,7 @@ export default function HomeScreen() {
                 {themeMode === 'dark' ? 'Gelap' : 'Terang'}
               </Text>
             </View>
-          </View>
+          </Pressable>
 
           {/* Progress & Overview Card */}
           <CleanlinessProgressCard onAddTask={() => setModalVisible(true)} />
@@ -539,6 +545,11 @@ export default function HomeScreen() {
       <AddTaskModal
         visible={modalVisible}
         onClose={() => setModalVisible(false)}
+      />
+
+      <UserProfileModal
+        visible={profileModalVisible}
+        onClose={() => setProfileModalVisible(false)}
       />
     </View>
   );

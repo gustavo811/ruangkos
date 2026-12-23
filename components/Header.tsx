@@ -39,14 +39,16 @@ export const Header: React.FC = () => {
         <View style={styles.logoBadge}>
           <Ionicons name="sparkles" size={20} color="#FFFFFF" />
         </View>
-        <View>
+        <View style={{ flex: 1, minWidth: 0 }}>
           <View style={styles.titleRow}>
-            <Text style={[styles.appName, { color: themeColors.text }]}>RuangKos</Text>
+            <Text style={[styles.appName, { color: themeColors.text }]} numberOfLines={1}>
+              RuangKos
+            </Text>
             <View style={styles.kelompokChip}>
               <Text style={styles.kelompokText}>K-21</Text>
             </View>
           </View>
-          <Text style={[styles.subtitle, { color: themeColors.textSecondary }]}>
+          <Text style={[styles.subtitle, { color: themeColors.textSecondary }]} numberOfLines={1}>
             {user?.kosName || settings.kosName || 'RuangKos Melati 21'}
           </Text>
         </View>
@@ -111,7 +113,10 @@ export const Header: React.FC = () => {
 
         {user ? (
           <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Buka Profil, Token JWT, dan Audit Keamanan"
             onPress={() => setProfileModalVisible(true)}
+            hitSlop={6}
             style={({ pressed }) => [
               styles.userAvatarBtn,
               { backgroundColor: user.avatarColor || COLORS.primary },
@@ -147,8 +152,8 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: SPACING.lg,
-    paddingTop: 54, // Safe top spacing for mobile status bar
+    paddingHorizontal: SPACING.md,
+    paddingTop: 52, // Safe top spacing for mobile status bar
     paddingBottom: SPACING.md,
     backgroundColor: COLORS.surface,
     borderBottomWidth: 1,
@@ -157,22 +162,25 @@ const styles = StyleSheet.create({
   leftRow: {
     flexDirection: 'row',
     alignItems: 'center',
+    flex: 1,
+    minWidth: 0,
+    marginRight: 8,
   },
   logoBadge: {
-    width: 40,
-    height: 40,
+    width: 36,
+    height: 36,
     borderRadius: RADIUS.md,
     backgroundColor: COLORS.primary,
     justifyContent: 'center',
     alignItems: 'center',
-    marginRight: 12,
+    marginRight: 10,
   },
   titleRow: {
     flexDirection: 'row',
     alignItems: 'center',
   },
   appName: {
-    fontSize: 20,
+    fontSize: 18,
     fontWeight: '800',
     color: COLORS.text,
     letterSpacing: -0.3,
@@ -197,6 +205,7 @@ const styles = StyleSheet.create({
   rightRow: {
     flexDirection: 'row',
     alignItems: 'center',
+    flexShrink: 0,
   },
   sensorBtn: {
     width: 38,
@@ -225,13 +234,13 @@ const styles = StyleSheet.create({
     color: '#FFFFFF',
   },
   iconBtn: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
+    width: 34,
+    height: 34,
+    borderRadius: 17,
     backgroundColor: COLORS.background,
     justifyContent: 'center',
     alignItems: 'center',
-    marginRight: 8,
+    marginRight: 6,
     position: 'relative',
   },
   notificationDot: {
@@ -269,12 +278,12 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   userAvatarBtn: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
+    width: 36,
+    height: 36,
+    borderRadius: 18,
     justifyContent: 'center',
     alignItems: 'center',
-    marginLeft: 4,
+    marginLeft: 2,
     position: 'relative',
     ...SHADOWS.small,
   },

@@ -1,10 +1,14 @@
 import { ApiErrorDetail, ApiUiState, ApiResponse } from '../types';
+import { SecureStorage, STORAGE_KEYS } from './storageService';
+import { createBearerAuthHeader } from './jwtService';
 
 /**
  * Configuration options for reliable API request
  */
 export interface RequestOptions extends RequestInit {
   timeoutMs?: number;
+  attachAuthToken?: boolean;
+  requireHttps?: boolean;
 }
 
 /**
@@ -77,13 +81,56 @@ export function getFriendlyErrorMessage(statusCode: number, serverMessage?: stri
 }
 
 /**
+ * Secure Request Interceptor (Sprint 04):
+ * Automatically retrieves the access token from hardware-encrypted SecureStorage
+ * and attaches `Authorization: Bearer <token>` to outgoing HTTPS requests.
+ */
+export async function applySecureRequestInterceptor(
+  url: string,
+  options: RequestOptions = {}
+): Promise<RequestInit> {
+  const {
+    attachAuthToken = true,
+    requireHttps = true,
+    headers: customHeaders,
+    ...restOptions
+  } = options;
+
+  if (requireHttps && !url.startsWith('https://')) {
+    throw new HttpError(
+      400,
+      'Insecure Protocol',
+      'Koneksi API harus menggunakan HTTPS (TLS) demi keamanan data dalam perjalanan.'
+    );
+  }
+
+  const mergedHeaders = new Headers(customHeaders);
+  if (!mergedHeaders.has('Accept')) {
+    mergedHeaders.set('Accept', 'application/json');
+  }
+
+  if (attachAuthToken && !mergedHeaders.has('Authorization')) {
+    const token = await SecureStorage.getItem(STORAGE_KEYS.SECURE_TOKEN);
+    if (token) {
+      mergedHeaders.set('Authorization', createBearerAuthHeader(token));
+    }
+  }
+
+  return {
+    ...restOptions,
+    headers: mergedHeaders,
+  };
+}
+
+/**
  * RELIABLE FETCH FUNCTION
  * 
  * Implements:
- * 1. AbortController for timeout handling
- * 2. Offline / Network Error detection
- * 3. response.ok and status code validation
- * 4. Structured try-catch-finally pattern
+ * 1. Secure Request Interceptor (HTTPS check + SecureStorage Bearer Token injection)
+ * 2. AbortController for timeout handling
+ * 3. Offline / Network Error detection
+ * 4. response.ok and status code validation
+ * 5. Structured try-catch-finally pattern
  */
 export async function reliableFetch<T = any>(
   url: string,
@@ -91,7 +138,7 @@ export async function reliableFetch<T = any>(
 ): Promise<ApiResponse<T>> {
   const {
     timeoutMs = 8000,
-    ...fetchOptions
+    ...rest
   } = options;
 
   // 1. Deteksi kondisi offline secara nyata
@@ -99,18 +146,21 @@ export async function reliableFetch<T = any>(
     throw new OfflineError('Tidak ada koneksi internet. Pastikan Wi-Fi atau data seluler Anda aktif.');
   }
 
-  // 2. Setup AbortController untuk Timeout Handling
+  // 2. Jalankan Secure Request Interceptor (HTTPS + Bearer Token dari SecureStorage)
+  const interceptedOptions = await applySecureRequestInterceptor(url, rest);
+
+  // 3. Setup AbortController untuk Timeout Handling
   const controller = new AbortController();
   const timeoutId = setTimeout(() => {
     controller.abort();
   }, timeoutMs);
 
   try {
-    // 3. Eksekusi fetch dengan abort signal
+    // 4. Eksekusi fetch dengan abort signal & intercepted headers
     let response: Response;
     try {
       response = await fetch(url, {
-        ...fetchOptions,
+        ...interceptedOptions,
         signal: controller.signal,
       });
     } catch (networkErr: any) {
